@@ -1,0 +1,20 @@
+[package]
+name = "diffslinger"
+version = "0.1.0"
+description = "Fast local diff review companion"
+authors = ["DiffSlinger contributors"]
+edition = "2024"
+
+[lib]
+name = "diffslinger_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5.3", features = [] }
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "2.11.5", features = [] }
+tauri-plugin-dialog = "2.7.2"
+thiserror = "2.0"

@@ -1,0 +1,22 @@
+.changes-sidebar { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; padding: 15px 10px 12px; border-right: 1px solid var(--border); background: var(--surface-1); }
+.sidebar-heading { display: flex; justify-content: space-between; padding: 0 7px 12px; font-weight: 650; }
+.sidebar-heading > span { display: flex; gap: 7px; }
+.open-repository { padding: 0; color: #b9c0f5; background: transparent; border: 0; font-size: 11px; }
+.open-repository:disabled { color: var(--faint); }
+.repository-error { margin: -3px 3px 8px; padding: 7px 9px; color: var(--deletion); background: var(--deletion-bg); border: 1px solid #63333b; border-radius: var(--radius); font-size: 11px; line-height: 1.35; }
+.source-card { margin: 0 3px 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.source-card strong { font-size: 14px; }
+.source-card p { margin: 5px 0 10px; color: var(--muted); line-height: 1.4; }
+.source-stats, .file-stats { display: flex; gap: 12px; font-variant-numeric: tabular-nums; }
+.file-list { min-height: 0; overflow: auto; }
+.file-item { width: 100%; display: grid; grid-template-columns: 22px 1fr; gap: 7px; padding: 9px 8px; text-align: left; border: 1px solid transparent; border-radius: var(--radius); background: transparent; }
+.file-item:hover { background: var(--surface-2); }
+.file-item.active { background: var(--accent-soft); border-color: #5664c9; }
+.review-dot { width: 17px; height: 17px; display: grid; place-items: center; margin-top: 1px; border: 1px solid var(--faint); border-radius: 50%; color: var(--addition); font-size: 10px; }
+.review-dot.viewed { border-color: var(--addition); }
+.file-details { min-width: 0; display: grid; gap: 5px; }
+.file-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-stats { font-size: 11px; }
+.review-progress { padding: 12px 7px 0; color: var(--muted); font-size: 11px; }
+.progress-track { height: 3px; margin-top: 9px; overflow: hidden; background: var(--border); border-radius: 2px; }
+.progress-track span { display: block; height: 100%; background: var(--accent); }

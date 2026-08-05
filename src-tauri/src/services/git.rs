@@ -1,0 +1,190 @@
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use crate::domain::repository::{
+    ChangedFile, FileDiffPayload, FileDiffRequest, RepositoryRequest, SourceKind,
+};
+use crate::error::AppError;
+use crate::services::git_content::{content_at, worktree_content};
+use crate::services::untracked::{build_untracked_diff, describe_untracked_file};
+
+pub struct GitService {
+    repository: PathBuf,
+}
+
+impl GitService {
+    pub fn new(path: impl AsRef<Path>) -> Result<Self, AppError> {
+        let path = path.as_ref();
+        if !path.exists() {
+            return Err(AppError::MissingRepository(path.display().to_string()));
+        }
+        Ok(Self {
+            repository: path.canonicalize()?,
+        })
+    }
+
+    pub fn changed_files(&self, request: &RepositoryRequest) -> Result<Vec<ChangedFile>, AppError> {
+        let mut args = vec![
+            "diff".to_owned(),
+            "--numstat".to_owned(),
+            "--no-renames".to_owned(),
+        ];
+        args.extend(diff_range(request));
+        args.push("--".to_owned());
+        let output = self.run(&args)?;
+        let mut files = parse_numstat(&output);
+        if matches!(request.source_kind, SourceKind::WorkingTree) {
+            for path in self
+                .run(&[
+                    "ls-files".to_owned(),
+                    "--others".to_owned(),
+                    "--exclude-standard".to_owned(),
+                ])?
+                .lines()
+            {
+                files.push(describe_untracked_file(&self.repository, path)?);
+            }
+        }
+        Ok(files)
+    }
+
+    pub fn file_diff(&self, request: &FileDiffRequest) -> Result<String, AppError> {
+        self.validate_relative_path(&request.file_path)?;
+        if matches!(request.repository.source_kind, SourceKind::WorkingTree)
+            && !self.is_tracked(&request.file_path)?
+        {
+            return build_untracked_diff(&self.repository, &request.file_path);
+        }
+        let mut args = vec![
+            "diff".to_owned(),
+            "--no-ext-diff".to_owned(),
+            "--no-textconv".to_owned(),
+            format!(
+                "--unified={}",
+                request.repository.context_lines.unwrap_or(3).min(20)
+            ),
+        ];
+        args.extend(diff_range(&request.repository));
+        args.push("--".to_owned());
+        args.push(request.file_path.clone());
+        self.run(&args)
+    }
+
+    pub fn file_diff_payload(
+        &self,
+        request: &FileDiffRequest,
+    ) -> Result<FileDiffPayload, AppError> {
+        let diff = self.file_diff(request)?;
+        let (old_content, new_content) =
+            match request.repository.source_kind {
+                SourceKind::WorkingTree => (
+                    content_at(&self.repository, "HEAD", &request.file_path),
+                    worktree_content(&self.repository, &request.file_path),
+                ),
+                SourceKind::Commit => {
+                    let head = request.repository.head.as_deref().unwrap_or("HEAD");
+                    (
+                        content_at(&self.repository, &format!("{head}^"), &request.file_path),
+                        content_at(&self.repository, head, &request.file_path),
+                    )
+                }
+                SourceKind::PullRequest | SourceKind::AgentStep => {
+                    (
+                        request.repository.base.as_deref().and_then(|base| {
+                            content_at(&self.repository, base, &request.file_path)
+                        }),
+                        request.repository.head.as_deref().and_then(|head| {
+                            content_at(&self.repository, head, &request.file_path)
+                        }),
+                    )
+                }
+            };
+        Ok(FileDiffPayload {
+            diff,
+            old_content,
+            new_content,
+        })
+    }
+
+    fn is_tracked(&self, relative: &str) -> Result<bool, AppError> {
+        let status = Command::new("git")
+            .args(["ls-files", "--error-unmatch", "--", relative])
+            .current_dir(&self.repository)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()?;
+        Ok(status.success())
+    }
+
+    fn validate_relative_path(&self, relative: &str) -> Result<(), AppError> {
+        let candidate = self.repository.join(relative);
+        if candidate
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+        {
+            return Err(AppError::PathOutsideRepository(relative.to_owned()));
+        }
+        Ok(())
+    }
+
+    fn run(&self, args: &[String]) -> Result<String, AppError> {
+        let output = Command::new("git")
+            .args(args)
+            .current_dir(&self.repository)
+            .output()?;
+        if !output.status.success() {
+            return Err(AppError::Git(
+                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+}
+
+fn diff_range(request: &RepositoryRequest) -> Vec<String> {
+    match request.source_kind {
+        SourceKind::WorkingTree => vec!["HEAD".to_owned()],
+        SourceKind::Commit => request
+            .head
+            .as_ref()
+            .map(|head| vec![format!("{head}^"), head.clone()])
+            .unwrap_or_else(|| vec!["HEAD^".to_owned(), "HEAD".to_owned()]),
+        SourceKind::PullRequest | SourceKind::AgentStep => match (&request.base, &request.head) {
+            (Some(base), Some(head)) => vec![base.clone(), head.clone()],
+            _ => vec!["HEAD".to_owned()],
+        },
+    }
+}
+
+fn parse_numstat(output: &str) -> Vec<ChangedFile> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.splitn(3, '\t');
+            let additions = fields.next()?.parse().unwrap_or(0);
+            let deletions = fields.next()?.parse().unwrap_or(0);
+            let path = fields.next()?.to_owned();
+            Some(ChangedFile {
+                id: path.replace(['/', '\\'], "-"),
+                path,
+                additions,
+                deletions,
+                viewed: false,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_numstat;
+
+    #[test]
+    fn parses_text_and_binary_stats() {
+        let files = parse_numstat("12\t3\tsrc/retry.ts\n-\t-\timage.png\n");
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].additions, 12);
+        assert_eq!(files[0].path, "src/retry.ts");
+        assert_eq!(files[1].additions, 0);
+    }
+}

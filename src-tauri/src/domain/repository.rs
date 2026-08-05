@@ -1,0 +1,55 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceKind {
+    AgentStep,
+    Commit,
+    PullRequest,
+    WorkingTree,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepositoryRequest {
+    pub repository_path: String,
+    pub source_kind: SourceKind,
+    pub base: Option<String>,
+    pub head: Option<String>,
+    pub context_lines: Option<u8>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDiffRequest {
+    #[serde(flatten)]
+    pub repository: RepositoryRequest,
+    pub file_path: String,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedFile {
+    pub id: String,
+    pub path: String,
+    pub additions: u64,
+    pub deletions: u64,
+    pub viewed: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDiffPayload {
+    pub diff: String,
+    pub old_content: Option<String>,
+    pub new_content: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NeovimRequest {
+    pub repository_path: String,
+    pub file_path: String,
+    pub line: u32,
+    pub command: String,
+}

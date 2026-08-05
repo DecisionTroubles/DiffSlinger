@@ -1,0 +1,56 @@
+import type { Component } from "solid-js";
+import { For } from "solid-js";
+import { SettingSection } from "../components/settings/SettingSection";
+import { HotkeyInput } from "../components/settings/HotkeyInput";
+import { settingsStore } from "../features/settings/settingsStore";
+import type { HotkeySettings } from "../domain/settings";
+
+const hotkeyLabels: Record<keyof HotkeySettings, string> = {
+  toggleSidebar: "Toggle changes sidebar",
+  togglePockets: "Toggle pocket tree",
+  explainSelection: "Explain selected lines",
+  markViewed: "Mark file viewed",
+  nextFile: "Next file",
+  previousFile: "Previous file",
+};
+
+export const SettingsPage: Component = () => {
+  const update = <Key extends keyof ReturnType<typeof settingsStore.settings>>(key: Key, value: ReturnType<typeof settingsStore.settings>[Key]) => {
+    settingsStore.setSettings({ ...settingsStore.settings(), [key]: value });
+  };
+
+  return (
+    <main class="settings-page">
+      <header class="settings-intro"><h1>Settings</h1><p>DiffSlinger stays local and keyboard-first. Changes save immediately.</p></header>
+
+      <SettingSection title="Diff" description="Choose default layout and reading behavior.">
+        <label class="setting-row"><span>Default layout</span><select value={settingsStore.settings().defaultDiffMode} onChange={(event) => update("defaultDiffMode", event.currentTarget.value as "unified" | "split")}><option value="unified">Unified</option><option value="split">Split</option></select></label>
+        <label class="setting-row"><span>Context lines</span><input type="number" min="0" max="20" value={settingsStore.settings().contextLines} onChange={(event) => update("contextLines", Number(event.currentTarget.value))} /></label>
+      </SettingSection>
+
+      <SettingSection title="Neovim" description="Command used by the native handoff button.">
+        <label class="setting-row"><span>Executable</span><input class="wide-input" value={settingsStore.settings().neovimCommand} onInput={(event) => update("neovimCommand", event.currentTarget.value)} /></label>
+      </SettingSection>
+
+      <SettingSection title="AI context" description="Limits sent with pocket questions. AI never blocks review navigation.">
+        <label class="setting-row"><span>Maximum neighboring lines</span><input type="number" min="10" max="400" value={settingsStore.settings().aiContextLines} onChange={(event) => update("aiContextLines", Number(event.currentTarget.value))} /></label>
+      </SettingSection>
+
+      <SettingSection title="Hotkeys" description="Select a shortcut, then press its replacement.">
+        <div class="hotkey-list">
+          <For each={Object.keys(hotkeyLabels) as Array<keyof HotkeySettings>}>
+            {(key) => (
+              <HotkeyInput
+                label={hotkeyLabels[key]}
+                value={settingsStore.settings().hotkeys[key]}
+                onChange={(value) => update("hotkeys", { ...settingsStore.settings().hotkeys, [key]: value })}
+              />
+            )}
+          </For>
+        </div>
+      </SettingSection>
+
+      <button type="button" class="reset-button" onClick={settingsStore.resetSettings}>Reset defaults</button>
+    </main>
+  );
+};

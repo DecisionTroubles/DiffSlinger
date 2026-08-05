@@ -1,0 +1,36 @@
+export type SourceKind = "agent-step" | "commit" | "pull-request" | "working-tree";
+export type DiffMode = "unified" | "split";
+export type DiffRowKind = "context" | "addition" | "deletion" | "hunk";
+
+export interface ReviewSource {
+  id: string;
+  kind: SourceKind;
+  label: string;
+  description: string;
+  filesChanged: number;
+  additions: number;
+  deletions: number;
+}
+
+export interface ChangedFile {
+  id: string;
+  path: string;
+  additions: number;
+  deletions: number;
+  viewed: boolean;
+}
+
+export interface DiffRow {
+  id: string;
+  kind: DiffRowKind;
+  oldLine: number | null;
+  newLine: number | null;
+  content: string;
+  hunkId: string;
+}
+
+export interface FileDiff {
+  fileId: string;
+  rows: DiffRow[];
+}
+

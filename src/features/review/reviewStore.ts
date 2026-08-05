@@ -1,0 +1,72 @@
+import { batch, createSignal } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
+import type { ChangedFile, DiffMode, DiffRow, ReviewSource, SourceKind } from "../../domain/review";
+import { emptySource } from "../../domain/reviewSources";
+
+const [sourceKind, setSourceKind] = createSignal<SourceKind>(emptySource.kind);
+const [selectedFileId, setSelectedFileId] = createSignal("");
+const [diffMode, setDiffMode] = createSignal<DiffMode>("unified");
+const [sidebarOpen, setSidebarOpen] = createSignal(true);
+const [repositoryPath, setRepositoryPath] = createSignal<string | null>(null);
+const [loading, setLoading] = createSignal(false);
+const [error, setError] = createSignal<string | null>(null);
+const [viewedFiles, setViewedFiles] = createSignal(new Set<string>());
+const [source, setSource] = createStore<ReviewSource>(emptySource);
+const [files, setFiles] = createStore<ChangedFile[]>([]);
+const [rows, setRows] = createStore<DiffRow[]>([]);
+
+const selectedFile = () => files.find((file) => file.id === selectedFileId()) ?? files[0];
+
+function toggleViewed(fileId = selectedFileId()) {
+  if (!fileId) return;
+  setViewedFiles((current) => {
+    const next = new Set(current);
+    if (next.has(fileId)) next.delete(fileId);
+    else next.add(fileId);
+    return next;
+  });
+}
+
+function moveFile(offset: number) {
+  if (!files.length) return;
+  const current = files.findIndex((file) => file.id === selectedFileId());
+  const next = Math.min(files.length - 1, Math.max(0, current + offset));
+  setSelectedFileId(files[next].id);
+}
+
+function loadReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows: DiffRow[], path: string) {
+  batch(() => {
+    setSelectedFileId(nextFiles[0]?.id ?? "");
+    setSource(reconcile(nextSource));
+    setFiles(reconcile(nextFiles));
+    setRows(reconcile(nextRows));
+    setRepositoryPath(path);
+    setSourceKind(nextSource.kind);
+    setViewedFiles(new Set<string>());
+  });
+}
+
+export const reviewStore = {
+  source,
+  files,
+  rows,
+  sourceKind,
+  setSourceKind,
+  selectedFileId,
+  setSelectedFileId,
+  selectedFile,
+  diffMode,
+  setDiffMode,
+  sidebarOpen,
+  setSidebarOpen,
+  repositoryPath,
+  loading,
+  setLoading,
+  error,
+  setError,
+  viewedFiles,
+  toggleViewed,
+  moveFile,
+  loadReview,
+  setRows: (nextRows: DiffRow[]) => setRows(reconcile(nextRows)),
+};
