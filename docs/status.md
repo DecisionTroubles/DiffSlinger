@@ -10,13 +10,17 @@
 - Lazy per-file diff loading and configurable context lines.
 - Async Shiki highlighting in a Web Worker with per-language chunks and plain-text fallback.
 - Native repository folder picker and configurable Neovim executable.
+- Remembered recent repositories with automatic restore, switching, and removal.
+- Working-tree and commit-history switching, including root-commit diffs.
+- Selectable agent-step and pull-request states with explicit empty-adapter messaging.
+- RPC-only Neovim handoff without a visible Windows console.
 - Settings route with diff, Neovim, AI-context, and editable hotkey sections.
 - Flat dark visual system without shadows or gradients.
 
 ## Deliberately pending
 
 - Codex/Claude/Cursor provider adapters and real explanation responses. MVP currently preserves the question and anchor, then reports that no provider is configured.
-- Agent-step provenance capture, commit selector, and pull-request remote resolution. Core source model supports them; live picker currently activates working-tree review.
+- Agent-step provenance capture and pull-request remote resolution. Their tabs are navigable, but remain empty until provider adapters write source records.
 - SQLite migration for indexed multi-repository pocket search. Current conversations use local application storage.
 - Packaged-app performance benchmark suite described in [performance.md](performance.md).
 

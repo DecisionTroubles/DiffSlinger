@@ -11,7 +11,7 @@ export const ReviewPage: Component = () => (
   <main class="review-layout" classList={{ "sidebar-closed": !reviewStore.sidebarOpen(), "pockets-open": pocketStore.panelOpen() }}>
     <Show when={reviewStore.sidebarOpen()}><ChangesSidebar /></Show>
     <section class="diff-workspace">
-      <Show when={reviewStore.files.length > 0} fallback={<div class="empty-review"><strong>{reviewStore.repositoryPath() ? "No changed files" : "Open a repository"}</strong><span>{reviewStore.repositoryPath() ? "Open another repository or create a working-tree change." : "Use Open in the changes sidebar to begin."}</span></div>}>
+      <Show when={reviewStore.files.length > 0} fallback={<div class="empty-review"><strong>{reviewStore.repositoryPath() ? reviewStore.source.label : "Open a repository"}</strong><span>{reviewStore.repositoryPath() ? reviewStore.source.description : "Choose a repository from changes sidebar."}</span></div>}>
         <DiffToolbar />
         <DiffViewer />
       </Show>

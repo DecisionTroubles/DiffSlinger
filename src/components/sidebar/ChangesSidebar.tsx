@@ -1,7 +1,8 @@
 import type { Component } from "solid-js";
 import { For, Show } from "solid-js";
+import { selectCommit, selectReviewFile } from "../../features/review/repositoryController";
 import { reviewStore } from "../../features/review/reviewStore";
-import { chooseRepository, selectReviewFile } from "../../features/review/repositoryController";
+import { RepositoryMenu } from "./RepositoryMenu";
 
 export const ChangesSidebar: Component = () => {
   const reviewedCount = () => reviewStore.viewedFiles().size;
@@ -9,14 +10,12 @@ export const ChangesSidebar: Component = () => {
   return (
     <aside class="changes-sidebar" aria-label="Changed files">
       <div class="sidebar-heading">
-        <span>Changes <span class="muted">{reviewStore.files.length}</span></span>
-        <button type="button" class="open-repository" disabled={reviewStore.loading()} onClick={() => void chooseRepository()}>
-          {reviewStore.loading() ? "Loading…" : "Open"}
-        </button>
+        <RepositoryMenu />
+        <span class="change-count">{reviewStore.files.length}</span>
       </div>
 
       <div class="source-summary">
-        <section class="source-card">
+        <section class="source-strip">
           <strong>{reviewStore.source.label}</strong>
           <p>{reviewStore.source.description}</p>
           <div class="source-stats">
@@ -25,6 +24,16 @@ export const ChangesSidebar: Component = () => {
             <span class="deletion">−{reviewStore.source.deletions}</span>
           </div>
         </section>
+        <Show when={reviewStore.sourceKind() === "commit" && reviewStore.commits.length > 0}>
+          <label class="commit-picker">
+            <span>Commit</span>
+            <select value={reviewStore.selectedCommitHash()} onChange={(event) => void selectCommit(event.currentTarget.value)}>
+              <For each={reviewStore.commits}>
+                {(commit) => <option value={commit.hash}>{commit.shortHash} · {commit.subject}</option>}
+              </For>
+            </select>
+          </label>
+        </Show>
         <Show when={reviewStore.error()}>{(error) => <div class="repository-error">{error()}</div>}</Show>
       </div>
 
@@ -40,10 +49,8 @@ export const ChangesSidebar: Component = () => {
               <span class="review-dot" classList={{ viewed: reviewStore.viewedFiles().has(file.id) }} aria-label={reviewStore.viewedFiles().has(file.id) ? "Viewed" : "Not viewed"}>
                 {reviewStore.viewedFiles().has(file.id) ? "✓" : ""}
               </span>
-              <span class="file-details">
-                <span class="file-path">{file.path}</span>
-                <span class="file-stats"><span class="addition">+{file.additions}</span><span class="deletion">−{file.deletions}</span></span>
-              </span>
+              <span class="file-path">{file.path}</span>
+              <span class="file-stats"><span class="addition">+{file.additions}</span><span class="deletion">−{file.deletions}</span></span>
             </button>
           )}
         </For>

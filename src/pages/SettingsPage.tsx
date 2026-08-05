@@ -28,8 +28,9 @@ export const SettingsPage: Component = () => {
         <label class="setting-row"><span>Context lines</span><input type="number" min="0" max="20" value={settingsStore.settings().contextLines} onChange={(event) => update("contextLines", Number(event.currentTarget.value))} /></label>
       </SettingSection>
 
-      <SettingSection title="Neovim" description="Command used by the native handoff button.">
+      <SettingSection title="Neovim" description="Connect to an existing RPC server. Start Neovim with --listen and this address.">
         <label class="setting-row"><span>Executable</span><input class="wide-input" value={settingsStore.settings().neovimCommand} onInput={(event) => update("neovimCommand", event.currentTarget.value)} /></label>
+        <label class="setting-row"><span>Server address</span><input class="wide-input" value={settingsStore.settings().neovimServerAddress} onInput={(event) => update("neovimServerAddress", event.currentTarget.value)} /></label>
       </SettingSection>
 
       <SettingSection title="AI context" description="Limits sent with pocket questions. AI never blocks review navigation.">

@@ -1,6 +1,6 @@
 import { batch, createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { ChangedFile, DiffMode, DiffRow, ReviewSource, SourceKind } from "../../domain/review";
+import type { ChangedFile, CommitSummary, DiffMode, DiffRow, ReviewSource, SourceKind } from "../../domain/review";
 import { emptySource } from "../../domain/reviewSources";
 
 const [sourceKind, setSourceKind] = createSignal<SourceKind>(emptySource.kind);
@@ -11,9 +11,11 @@ const [repositoryPath, setRepositoryPath] = createSignal<string | null>(null);
 const [loading, setLoading] = createSignal(false);
 const [error, setError] = createSignal<string | null>(null);
 const [viewedFiles, setViewedFiles] = createSignal(new Set<string>());
+const [selectedCommitHash, setSelectedCommitHash] = createSignal("");
 const [source, setSource] = createStore<ReviewSource>(emptySource);
 const [files, setFiles] = createStore<ChangedFile[]>([]);
 const [rows, setRows] = createStore<DiffRow[]>([]);
+const [commits, setCommits] = createStore<CommitSummary[]>([]);
 
 const selectedFile = () => files.find((file) => file.id === selectedFileId()) ?? files[0];
 
@@ -46,6 +48,10 @@ function loadReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows
   });
 }
 
+function clearReview(nextSource: ReviewSource, path: string) {
+  loadReview(nextSource, [], [], path);
+}
+
 export const reviewStore = {
   source,
   files,
@@ -65,8 +71,13 @@ export const reviewStore = {
   error,
   setError,
   viewedFiles,
+  commits,
+  setCommits: (nextCommits: CommitSummary[]) => setCommits(reconcile(nextCommits)),
+  selectedCommitHash,
+  setSelectedCommitHash,
   toggleViewed,
   moveFile,
   loadReview,
+  clearReview,
   setRows: (nextRows: DiffRow[]) => setRows(reconcile(nextRows)),
 };

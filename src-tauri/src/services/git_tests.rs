@@ -39,6 +39,24 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
     assert!(files.iter().any(|file| file.path == "tracked.txt"));
     assert!(files.iter().any(|file| file.path == "new.txt"));
 
+    let commits = service.recent_commits(10).expect("load commit history");
+    assert_eq!(commits.len(), 1);
+    let committed = service
+        .file_diff_payload(&FileDiffRequest {
+            repository: RepositoryRequest {
+                repository_path: root.display().to_string(),
+                source_kind: SourceKind::Commit,
+                base: None,
+                head: Some(commits[0].hash.clone()),
+                context_lines: Some(3),
+            },
+            file_path: "tracked.txt".to_owned(),
+        })
+        .expect("load root commit diff payload");
+    assert!(committed.diff.contains("+before"));
+    assert_eq!(committed.old_content, None);
+    assert_eq!(committed.new_content.as_deref(), Some("before\n"));
+
     let tracked = service
         .file_diff_payload(&FileDiffRequest {
             repository: request.clone(),

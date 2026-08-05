@@ -20,6 +20,14 @@ export interface ChangedFile {
   viewed: boolean;
 }
 
+export interface CommitSummary {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  author: string;
+  authoredDate: string;
+}
+
 export interface DiffRow {
   id: string;
   kind: DiffRowKind;
@@ -33,4 +41,3 @@ export interface FileDiff {
   fileId: string;
   rows: DiffRow[];
 }
-

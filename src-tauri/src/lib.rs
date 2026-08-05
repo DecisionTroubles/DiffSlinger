@@ -10,6 +10,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::repository::inspect_repository,
             commands::repository::load_file_diff,
+            commands::repository::list_commits,
             commands::editor::open_in_neovim,
         ])
         .run(tauri::generate_context!())

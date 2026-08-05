@@ -5,6 +5,7 @@ import { sourceTabs } from "../../domain/reviewSources";
 import { reviewStore } from "../../features/review/reviewStore";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { IconButton } from "../common/IconButton";
+import { selectReviewSource } from "../../features/review/repositoryController";
 
 export const AppHeader: Component = () => {
   const location = useLocation();
@@ -30,9 +31,7 @@ export const AppHeader: Component = () => {
               <button
                 type="button"
                 classList={{ active: reviewStore.sourceKind() === tab.kind }}
-                disabled={Boolean(reviewStore.repositoryPath()) && tab.kind !== "working-tree"}
-                title={Boolean(reviewStore.repositoryPath()) && tab.kind !== "working-tree" ? "Connect a source adapter to use this source" : undefined}
-                onClick={() => reviewStore.setSourceKind(tab.kind)}
+                onClick={() => void selectReviewSource(tab.kind)}
               >
                 {tab.label}
               </button>

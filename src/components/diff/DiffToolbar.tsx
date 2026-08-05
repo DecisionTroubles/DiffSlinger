@@ -10,6 +10,14 @@ import { IconButton } from "../common/IconButton";
 export const DiffToolbar: Component = () => {
   const file = () => reviewStore.selectedFile();
 
+  async function openSelectedInNeovim() {
+    try {
+      await openInNeovim(reviewStore.repositoryPath() ?? ".", file().path, 1, settingsStore.settings().neovimCommand, settingsStore.settings().neovimServerAddress);
+    } catch (error) {
+      reviewStore.setError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   return (
     <div class="diff-toolbar">
       <div class="file-heading">
@@ -31,7 +39,7 @@ export const DiffToolbar: Component = () => {
         <button type="button" class="viewed-button" classList={{ active: reviewStore.viewedFiles().has(file().id) }} onClick={() => reviewStore.toggleViewed()}>
           {reviewStore.viewedFiles().has(file().id) ? "✓ Viewed" : "Mark viewed"}
         </button>
-        <IconButton icon="nvim" label="Open in Neovim" onClick={() => void openInNeovim(reviewStore.repositoryPath() ?? ".", file().path, 1, settingsStore.settings().neovimCommand)} />
+        <IconButton icon="nvim" label="Open in connected Neovim" onClick={() => void openSelectedInNeovim()} />
       </div>
     </div>
   );

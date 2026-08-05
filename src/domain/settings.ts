@@ -13,6 +13,7 @@ export interface AppSettings {
   defaultDiffMode: DiffMode;
   contextLines: number;
   neovimCommand: string;
+  neovimServerAddress: string;
   aiContextLines: number;
   hotkeys: HotkeySettings;
 }
@@ -21,6 +22,7 @@ export const defaultSettings: AppSettings = {
   defaultDiffMode: "unified",
   contextLines: 3,
   neovimCommand: "nvim",
+  neovimServerAddress: "\\\\.\\pipe\\nvim",
   aiContextLines: 80,
   hotkeys: {
     toggleSidebar: "Mod+B",

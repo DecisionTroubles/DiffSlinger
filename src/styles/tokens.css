@@ -3,26 +3,25 @@
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   --bg: #0b0d10;
-  --surface-1: #101318;
-  --surface-2: #14181e;
-  --surface-3: #191e25;
-  --border: #282e38;
-  --border-strong: #394150;
+  --surface-1: #0f1216;
+  --surface-2: #14181d;
+  --surface-3: #191e24;
+  --border: #222832;
+  --border-strong: #343c48;
   --text: #e6e9ef;
   --muted: #858e9d;
   --faint: #56606f;
-  --accent: #7783ef;
-  --accent-soft: #222947;
+  --accent: #7c86de;
+  --accent-soft: #1c2135;
   --addition: #79d7af;
   --addition-bg: #153329;
   --deletion: #f08b99;
   --deletion-bg: #382026;
   --warning: #e5b962;
   --line-height: 25px;
-  --header-height: 52px;
-  --sidebar-width: 274px;
+  --header-height: 44px;
+  --sidebar-width: 282px;
   --pocket-width: 340px;
-  --radius: 5px;
+  --radius: 4px;
   --mono: "Berkeley Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
-

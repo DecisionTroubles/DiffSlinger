@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ChangedFile, SourceKind } from "../domain/review";
+import type { ChangedFile, CommitSummary, SourceKind } from "../domain/review";
 
 interface InspectRepositoryRequest {
   repositoryPath: string;
@@ -21,4 +21,8 @@ export interface FileDiffPayload {
 
 export async function loadFileDiff(request: InspectRepositoryRequest & { filePath: string }): Promise<FileDiffPayload> {
   return invoke<FileDiffPayload>("load_file_diff", { request });
+}
+
+export async function listCommits(repositoryPath: string): Promise<CommitSummary[]> {
+  return invoke<CommitSummary[]>("list_commits", { repositoryPath });
 }

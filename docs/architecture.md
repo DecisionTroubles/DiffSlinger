@@ -13,6 +13,8 @@ The UI never shells out. Rust never owns visual state.
 
 ```text
 source selected
+  -> recent repository store restores last successful path
+  -> source controller resolves working tree, commit, or adapter state
   -> Rust returns file names and stats
   -> UI paints navigation
   -> selected file requests its diff
@@ -39,6 +41,7 @@ Provider latency or failure cannot block reviewing.
 - `src/app` — application routing and global shortcuts.
 - `src/components` — small visual components grouped by feature.
 - `src/features/review` — review state and source selection.
+- `src/features/repositories` — bounded recent-repository persistence and removal.
 - `src/features/syntax` — lazy worker highlighting, grammar routing, and token cache.
 - `src/features/pockets` — anchors and conversations.
 - `src/features/settings` — user-configurable behavior and hotkeys.
@@ -54,3 +57,5 @@ Provider latency or failure cannot block reviewing.
 - Syntax source payloads are capped at 1 MB per side; binary and oversized files stay plain.
 - Paths remain absolute only inside Rust. UI receives display-safe repository-relative paths.
 - Every command returns actionable error text.
+- Commit history is native Git data; root commits compare against Git's empty tree.
+- Neovim handoff is RPC-only: a hidden helper connects to a configured existing server.

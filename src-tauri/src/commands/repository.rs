@@ -1,4 +1,6 @@
-use crate::domain::repository::{ChangedFile, FileDiffPayload, FileDiffRequest, RepositoryRequest};
+use crate::domain::repository::{
+    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, RepositoryRequest,
+};
 use crate::error::AppError;
 use crate::services::git::GitService;
 
@@ -15,6 +17,15 @@ pub async fn inspect_repository(request: RepositoryRequest) -> Result<Vec<Change
 pub async fn load_file_diff(request: FileDiffRequest) -> Result<FileDiffPayload, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
         GitService::new(&request.repository.repository_path)?.file_diff_payload(&request)
+    })
+    .await
+    .map_err(|error| AppError::Git(error.to_string()))?
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn list_commits(repository_path: String) -> Result<Vec<CommitSummary>, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        GitService::new(repository_path)?.recent_commits(100)
     })
     .await
     .map_err(|error| AppError::Git(error.to_string()))?

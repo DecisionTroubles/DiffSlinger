@@ -1,56 +1,111 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import type { CommitSummary, ReviewSource, SourceKind } from "../../domain/review";
 import { parseUnifiedDiff } from "../../lib/parseUnifiedDiff";
-import { inspectRepository, loadFileDiff } from "../../services/repository";
-import { reviewStore } from "./reviewStore";
+import { inspectRepository, listCommits, loadFileDiff } from "../../services/repository";
+import { repositoryHistoryStore } from "../repositories/repositoryHistoryStore";
 import { settingsStore } from "../settings/settingsStore";
 import { syntaxStore } from "../syntax/syntaxStore";
+import { reviewStore } from "./reviewStore";
 
 let loadGeneration = 0;
 
 export async function chooseRepository(): Promise<void> {
   if (!("__TAURI_INTERNALS__" in window)) {
-    reviewStore.setError("Repository picker is available in the desktop build.");
+    reviewStore.setError("Repository picker is available in desktop build.");
     return;
   }
-
   const selected = await open({ directory: true, multiple: false, title: "Open Git repository" });
   if (typeof selected === "string") await openRepository(selected);
 }
 
 export async function openRepository(repositoryPath: string): Promise<void> {
+  const loaded = await loadSource(repositoryPath, "working-tree");
+  if (loaded) repositoryHistoryStore.remember(repositoryPath);
+}
+
+export async function selectReviewSource(kind: SourceKind): Promise<void> {
+  const repositoryPath = reviewStore.repositoryPath();
+  reviewStore.setSourceKind(kind);
+  if (!repositoryPath) return;
+  if (kind === "working-tree") {
+    await loadSource(repositoryPath, kind);
+    return;
+  }
+  if (kind === "commit") {
+    await loadCommitHistory(repositoryPath);
+    return;
+  }
+  loadGeneration += 1;
+  reviewStore.setCommits([]);
+  reviewStore.setSelectedCommitHash("");
+  reviewStore.clearReview(emptyAdapterSource(kind, repositoryName(repositoryPath)), repositoryPath);
+  void syntaxStore.highlight("", null, null);
+}
+
+export async function selectCommit(hash: string): Promise<void> {
+  const repositoryPath = reviewStore.repositoryPath();
+  const commit = reviewStore.commits.find((item) => item.hash === hash);
+  if (!repositoryPath || !commit) return;
+  reviewStore.setSelectedCommitHash(hash);
+  await loadSource(repositoryPath, "commit", commit);
+}
+
+async function loadCommitHistory(repositoryPath: string) {
   const generation = ++loadGeneration;
   reviewStore.setLoading(true);
   reviewStore.setError(null);
   try {
-    const request = { repositoryPath, sourceKind: "working-tree" as const, contextLines: settingsStore.settings().contextLines };
-    const files = await inspectRepository(request);
-    const firstPayload = files[0]
-      ? await loadFileDiff({ ...request, filePath: files[0].path })
-      : { diff: "", oldContent: "", newContent: "" };
+    const commits = await listCommits(repositoryPath);
     if (generation !== loadGeneration) return;
-    const additions = files.reduce((sum, file) => sum + file.additions, 0);
-    const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
-    const repositoryName = repositoryPath.replace(/[\\/]$/, "").split(/[\\/]/).at(-1) ?? repositoryPath;
-    reviewStore.loadReview(
-      {
-        id: `working-tree:${repositoryPath}`,
-        kind: "working-tree",
-        label: `Working tree · ${repositoryName}`,
-        description: files.length ? "Uncommitted repository changes" : "Working tree is clean",
-        filesChanged: files.length,
-        additions,
-        deletions,
-      },
-      files,
-      parseUnifiedDiff(firstPayload.diff),
-      repositoryPath,
-    );
-    void syntaxStore.highlight(files[0]?.path ?? "", firstPayload.oldContent, firstPayload.newContent);
+    reviewStore.setCommits(commits);
+    const selected = commits.find((item) => item.hash === reviewStore.selectedCommitHash()) ?? commits[0];
+    if (!selected) {
+      reviewStore.clearReview(emptyCommitSource(repositoryName(repositoryPath)), repositoryPath);
+      return;
+    }
+    reviewStore.setSelectedCommitHash(selected.hash);
+    await loadSourceData(repositoryPath, "commit", selected, generation);
   } catch (error) {
-    if (generation === loadGeneration) reviewStore.setError(error instanceof Error ? error.message : String(error));
+    if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
   } finally {
     if (generation === loadGeneration) reviewStore.setLoading(false);
   }
+}
+
+async function loadSource(repositoryPath: string, kind: "working-tree" | "commit", commit?: CommitSummary): Promise<boolean> {
+  const generation = ++loadGeneration;
+  reviewStore.setLoading(true);
+  reviewStore.setError(null);
+  if (kind === "working-tree") {
+    reviewStore.setCommits([]);
+    reviewStore.setSelectedCommitHash("");
+  }
+  try {
+    await loadSourceData(repositoryPath, kind, commit, generation);
+    return generation === loadGeneration;
+  } catch (error) {
+    if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
+    return false;
+  } finally {
+    if (generation === loadGeneration) reviewStore.setLoading(false);
+  }
+}
+
+async function loadSourceData(repositoryPath: string, kind: "working-tree" | "commit", commit: CommitSummary | undefined, generation: number) {
+  const request = {
+    repositoryPath,
+    sourceKind: kind,
+    head: commit?.hash,
+    contextLines: settingsStore.settings().contextLines,
+  } as const;
+  const files = await inspectRepository(request);
+  const firstPayload = files[0]
+    ? await loadFileDiff({ ...request, filePath: files[0].path })
+    : { diff: "", oldContent: "", newContent: "" };
+  if (generation !== loadGeneration) return;
+  const source = buildSource(kind, repositoryPath, files, commit);
+  reviewStore.loadReview(source, files, parseUnifiedDiff(firstPayload.diff), repositoryPath);
+  void syntaxStore.highlight(files[0]?.path ?? "", firstPayload.oldContent, firstPayload.newContent);
 }
 
 export async function selectReviewFile(fileId: string): Promise<void> {
@@ -64,12 +119,18 @@ export async function selectReviewFile(fileId: string): Promise<void> {
 
   reviewStore.setLoading(true);
   try {
-    const payload = await loadFileDiff({ repositoryPath, sourceKind: reviewStore.sourceKind(), contextLines: settingsStore.settings().contextLines, filePath: file.path });
+    const payload = await loadFileDiff({
+      repositoryPath,
+      sourceKind: reviewStore.sourceKind(),
+      head: reviewStore.selectedCommitHash() || undefined,
+      contextLines: settingsStore.settings().contextLines,
+      filePath: file.path,
+    });
     if (generation !== loadGeneration) return;
     reviewStore.setRows(parseUnifiedDiff(payload.diff));
     void syntaxStore.highlight(file.path, payload.oldContent, payload.newContent);
   } catch (error) {
-    if (generation === loadGeneration) reviewStore.setError(error instanceof Error ? error.message : String(error));
+    if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
   } finally {
     if (generation === loadGeneration) reviewStore.setLoading(false);
   }
@@ -80,4 +141,34 @@ export async function moveReviewFile(offset: number): Promise<void> {
   const next = Math.min(reviewStore.files.length - 1, Math.max(0, current + offset));
   const file = reviewStore.files[next];
   if (file) await selectReviewFile(file.id);
+}
+
+function buildSource(kind: "working-tree" | "commit", path: string, files: typeof reviewStore.files, commit?: CommitSummary): ReviewSource {
+  const additions = files.reduce((sum, file) => sum + file.additions, 0);
+  const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
+  return {
+    id: kind === "commit" ? `commit:${commit?.hash}` : `working-tree:${path}`,
+    kind,
+    label: kind === "commit" ? `${commit?.shortHash} · ${commit?.subject}` : `Working tree · ${repositoryName(path)}`,
+    description: kind === "commit" ? `${commit?.author} · ${commit?.authoredDate}` : "Uncommitted repository changes",
+    filesChanged: files.length,
+    additions,
+    deletions,
+  };
+}
+
+function emptyAdapterSource(kind: "agent-step" | "pull-request", name: string): ReviewSource {
+  return { id: `${kind}:empty`, kind, label: kind === "agent-step" ? `Agent steps · ${name}` : `Pull requests · ${name}`, description: kind === "agent-step" ? "No agent steps captured for this repository yet" : "No pull request connected for this repository", filesChanged: 0, additions: 0, deletions: 0 };
+}
+
+function emptyCommitSource(name: string): ReviewSource {
+  return { id: "commit:empty", kind: "commit", label: `Commits · ${name}`, description: "Repository has no commits", filesChanged: 0, additions: 0, deletions: 0 };
+}
+
+function repositoryName(path: string) {
+  return path.replace(/[\\/]$/, "").split(/[\\/]/).at(-1) ?? path;
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
 }

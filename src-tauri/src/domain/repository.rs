@@ -37,6 +37,16 @@ pub struct ChangedFile {
     pub viewed: bool,
 }
 
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitSummary {
+    pub hash: String,
+    pub short_hash: String,
+    pub subject: String,
+    pub author: String,
+    pub authored_date: String,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileDiffPayload {
@@ -52,4 +62,5 @@ pub struct NeovimRequest {
     pub file_path: String,
     pub line: u32,
     pub command: String,
+    pub server_address: String,
 }

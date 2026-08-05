@@ -1,6 +1,6 @@
 import type { Component } from "solid-js";
 
-export type IconName = "sidebar" | "pockets" | "settings" | "nvim" | "chevron-left" | "chevron-right" | "check" | "close" | "search";
+export type IconName = "sidebar" | "pockets" | "settings" | "nvim" | "chevron-left" | "chevron-right" | "chevron-down" | "plus" | "check" | "close" | "search";
 
 const paths: Record<IconName, string> = {
   sidebar: "M4 5h16v14H4zM9 5v14",
@@ -9,6 +9,8 @@ const paths: Record<IconName, string> = {
   nvim: "M6 5v12l5 3V8l7-3v12",
   "chevron-left": "M15 5l-7 7 7 7",
   "chevron-right": "M9 5l7 7-7 7",
+  "chevron-down": "M5 9l7 7 7-7",
+  plus: "M12 5v14M5 12h14",
   check: "M5 12l4 4L19 6",
   close: "M6 6l12 12M18 6L6 18",
   search: "M11 5a6 6 0 100 12 6 6 0 000-12zm4.5 10.5L20 20",
@@ -30,4 +32,3 @@ export const Icon: Component<{ name: IconName; size?: number }> = (props) => (
     <path d={paths[props.name]} />
   </svg>
 );
-

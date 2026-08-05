@@ -2,10 +2,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::domain::repository::{
-    ChangedFile, FileDiffPayload, FileDiffRequest, RepositoryRequest, SourceKind,
+    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, RepositoryRequest, SourceKind,
 };
 use crate::error::AppError;
 use crate::services::git_content::{content_at, worktree_content};
+use crate::services::git_history::{commit_parent_or_empty, recent_commits};
 use crate::services::untracked::{build_untracked_diff, describe_untracked_file};
 
 pub struct GitService {
@@ -29,7 +30,7 @@ impl GitService {
             "--numstat".to_owned(),
             "--no-renames".to_owned(),
         ];
-        args.extend(diff_range(request));
+        args.extend(self.diff_range(request)?);
         args.push("--".to_owned());
         let output = self.run(&args)?;
         let mut files = parse_numstat(&output);
@@ -48,6 +49,10 @@ impl GitService {
         Ok(files)
     }
 
+    pub fn recent_commits(&self, limit: u16) -> Result<Vec<CommitSummary>, AppError> {
+        recent_commits(&self.repository, limit)
+    }
+
     pub fn file_diff(&self, request: &FileDiffRequest) -> Result<String, AppError> {
         self.validate_relative_path(&request.file_path)?;
         if matches!(request.repository.source_kind, SourceKind::WorkingTree)
@@ -64,7 +69,7 @@ impl GitService {
                 request.repository.context_lines.unwrap_or(3).min(20)
             ),
         ];
-        args.extend(diff_range(&request.repository));
+        args.extend(self.diff_range(&request.repository)?);
         args.push("--".to_owned());
         args.push(request.file_path.clone());
         self.run(&args)
@@ -139,20 +144,24 @@ impl GitService {
         }
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     }
-}
 
-fn diff_range(request: &RepositoryRequest) -> Vec<String> {
-    match request.source_kind {
-        SourceKind::WorkingTree => vec!["HEAD".to_owned()],
-        SourceKind::Commit => request
-            .head
-            .as_ref()
-            .map(|head| vec![format!("{head}^"), head.clone()])
-            .unwrap_or_else(|| vec!["HEAD^".to_owned(), "HEAD".to_owned()]),
-        SourceKind::PullRequest | SourceKind::AgentStep => match (&request.base, &request.head) {
-            (Some(base), Some(head)) => vec![base.clone(), head.clone()],
-            _ => vec!["HEAD".to_owned()],
-        },
+    fn diff_range(&self, request: &RepositoryRequest) -> Result<Vec<String>, AppError> {
+        match request.source_kind {
+            SourceKind::WorkingTree => Ok(vec!["HEAD".to_owned()]),
+            SourceKind::Commit => {
+                let head = request.head.as_deref().unwrap_or("HEAD");
+                Ok(vec![
+                    commit_parent_or_empty(&self.repository, head),
+                    head.to_owned(),
+                ])
+            }
+            SourceKind::PullRequest | SourceKind::AgentStep => {
+                Ok(match (&request.base, &request.head) {
+                    (Some(base), Some(head)) => vec![base.clone(), head.clone()],
+                    _ => vec!["HEAD".to_owned()],
+                })
+            }
+        }
     }
 }
 
