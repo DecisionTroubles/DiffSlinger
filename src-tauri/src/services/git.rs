@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use crate::domain::repository::{
     ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, RepositoryRequest, SourceKind,
@@ -7,6 +7,7 @@ use crate::domain::repository::{
 use crate::error::AppError;
 use crate::services::git_content::{content_at, worktree_content};
 use crate::services::git_history::{commit_parent_or_empty, recent_commits};
+use crate::services::hidden_process::hidden_command;
 use crate::services::untracked::{build_untracked_diff, describe_untracked_file};
 
 pub struct GitService {
@@ -112,7 +113,7 @@ impl GitService {
     }
 
     fn is_tracked(&self, relative: &str) -> Result<bool, AppError> {
-        let status = Command::new("git")
+        let status = hidden_command("git")
             .args(["ls-files", "--error-unmatch", "--", relative])
             .current_dir(&self.repository)
             .stdout(Stdio::null())
@@ -133,7 +134,7 @@ impl GitService {
     }
 
     fn run(&self, args: &[String]) -> Result<String, AppError> {
-        let output = Command::new("git")
+        let output = hidden_command("git")
             .args(args)
             .current_dir(&self.repository)
             .output()?;

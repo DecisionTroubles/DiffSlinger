@@ -7,6 +7,11 @@ export const sourceTabs: Array<{ kind: SourceKind; label: string }> = [
   { kind: "working-tree", label: "Working tree" },
 ];
 
+export function cycleSourceKind(current: SourceKind, direction: 1 | -1): SourceKind {
+  const index = sourceTabs.findIndex((tab) => tab.kind === current);
+  return sourceTabs[(index + direction + sourceTabs.length) % sourceTabs.length].kind;
+}
+
 export const emptySource: ReviewSource = {
   id: "no-source",
   kind: "working-tree",

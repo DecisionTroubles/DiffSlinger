@@ -1,5 +1,5 @@
 import type { Component } from "solid-js";
-import { createEffect, onMount } from "solid-js";
+import { createEffect, onMount, Show } from "solid-js";
 import { HashRouter, Route } from "@solidjs/router";
 import { AppHeader } from "../components/shell/AppHeader";
 import { ReviewPage } from "../pages/ReviewPage";
@@ -9,6 +9,7 @@ import { settingsStore } from "../features/settings/settingsStore";
 import { reviewStore } from "../features/review/reviewStore";
 import { repositoryHistoryStore } from "../features/repositories/repositoryHistoryStore";
 import { openRepository } from "../features/review/repositoryController";
+import { ProviderSetup } from "../components/settings/ProviderSetup";
 
 export const App: Component = () => {
   createEffect(() => reviewStore.setDiffMode(settingsStore.settings().defaultDiffMode));
@@ -17,7 +18,7 @@ export const App: Component = () => {
     if (recent && "__TAURI_INTERNALS__" in window) void openRepository(recent.path);
   });
   return (
-    <HashRouter root={(props) => <div class="app-shell"><GlobalShortcuts /><AppHeader />{props.children}</div>}>
+    <HashRouter root={(props) => <div class="app-shell"><GlobalShortcuts /><AppHeader />{props.children}<Show when={settingsStore.settings().aiProvider === null}><ProviderSetup /></Show></div>}>
       <Route path="/" component={ReviewPage} />
       <Route path="/settings" component={SettingsPage} />
     </HashRouter>

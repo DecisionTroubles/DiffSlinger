@@ -149,8 +149,8 @@ function buildSource(kind: "working-tree" | "commit", path: string, files: typeo
   return {
     id: kind === "commit" ? `commit:${commit?.hash}` : `working-tree:${path}`,
     kind,
-    label: kind === "commit" ? `${commit?.shortHash} · ${commit?.subject}` : `Working tree · ${repositoryName(path)}`,
-    description: kind === "commit" ? `${commit?.author} · ${commit?.authoredDate}` : "Uncommitted repository changes",
+    label: kind === "commit" ? `Commit · ${commit?.hash.slice(0, 7)}` : `Working tree · ${repositoryName(path)}`,
+    description: kind === "commit" ? `${commit?.subject} · ${commit?.author} · ${commit?.authoredDate}` : "Uncommitted repository changes",
     filesChanged: files.length,
     additions,
     deletions,

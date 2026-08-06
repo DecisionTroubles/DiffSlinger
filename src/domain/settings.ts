@@ -1,5 +1,7 @@
 import type { DiffMode } from "./review";
 
+export type AiProvider = "codex" | "none" | null;
+
 export interface HotkeySettings {
   toggleSidebar: string;
   togglePockets: string;
@@ -15,6 +17,9 @@ export interface AppSettings {
   neovimCommand: string;
   neovimServerAddress: string;
   aiContextLines: number;
+  aiProvider: AiProvider;
+  codexCommand: string;
+  codexModel: string;
   hotkeys: HotkeySettings;
 }
 
@@ -24,6 +29,9 @@ export const defaultSettings: AppSettings = {
   neovimCommand: "nvim",
   neovimServerAddress: "\\\\.\\pipe\\nvim",
   aiContextLines: 80,
+  aiProvider: null,
+  codexCommand: "codex",
+  codexModel: "gpt-5.4",
   hotkeys: {
     toggleSidebar: "Mod+B",
     togglePockets: "Mod+Shift+P",

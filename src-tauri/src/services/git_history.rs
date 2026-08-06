@@ -1,11 +1,11 @@
 use std::path::Path;
-use std::process::Command;
 
 use crate::domain::repository::CommitSummary;
 use crate::error::AppError;
+use crate::services::hidden_process::hidden_command;
 
 pub fn recent_commits(repository: &Path, limit: u16) -> Result<Vec<CommitSummary>, AppError> {
-    let output = Command::new("git")
+    let output = hidden_command("git")
         .args([
             "log",
             &format!("--max-count={}", limit.clamp(1, 200)),
@@ -25,7 +25,7 @@ pub fn recent_commits(repository: &Path, limit: u16) -> Result<Vec<CommitSummary
 pub fn commit_parent_or_empty(repository: &Path, head: &str) -> String {
     const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
     let reference = format!("{head}^");
-    Command::new("git")
+    hidden_command("git")
         .args(["rev-parse", "--verify", &reference])
         .current_dir(repository)
         .output()

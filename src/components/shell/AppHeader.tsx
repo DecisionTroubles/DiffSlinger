@@ -44,7 +44,7 @@ export const AppHeader: Component = () => {
         <Show when={location.pathname === "/"}>
           <IconButton
             icon="pockets"
-            label="Toggle pocket tree"
+            label="Toggle file threads"
             active={pocketStore.panelOpen()}
             onClick={() => pocketStore.setPanelOpen((open) => !open)}
           />

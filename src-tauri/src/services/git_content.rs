@@ -1,8 +1,9 @@
 use std::path::Path;
-use std::process::Command;
+
+use crate::services::hidden_process::hidden_command;
 
 pub fn content_at(repository: &Path, reference: &str, relative: &str) -> Option<String> {
-    let output = Command::new("git")
+    let output = hidden_command("git")
         .args(["show", &format!("{reference}:{relative}")])
         .current_dir(repository)
         .output()

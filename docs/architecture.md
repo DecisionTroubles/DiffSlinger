@@ -5,7 +5,7 @@
 DiffSlinger is one desktop binary with two strict layers:
 
 1. **Rust engine** owns Git processes, repository access, diff parsing, filesystem watching, persistence, and Neovim launch/RPC.
-2. **Solid UI** owns navigation, presentation, selection, pocket conversations, settings, and keyboard interactions.
+2. **Solid UI** owns navigation, presentation, selection, review threads, settings, and keyboard interactions.
 
 The UI never shells out. Rust never owns visual state.
 
@@ -27,11 +27,13 @@ source selected
 AI explanation is a separate flow:
 
 ```text
-line selection
-  -> local pocket is saved immediately
+file or line selection + E
+  -> local review thread is saved immediately
   -> context builder resolves anchored code
-  -> provider request runs asynchronously
-  -> response appends to conversation
+  -> 90% AI workspace opens without waiting
+  -> configured provider request runs asynchronously
+  -> Codex CLI receives bounded context through stdin in read-only mode
+  -> response appends and renders as sanitized Markdown
 ```
 
 Provider latency or failure cannot block reviewing.
@@ -43,7 +45,7 @@ Provider latency or failure cannot block reviewing.
 - `src/features/review` — review state and source selection.
 - `src/features/repositories` — bounded recent-repository persistence and removal.
 - `src/features/syntax` — lazy worker highlighting, grammar routing, and token cache.
-- `src/features/pockets` — anchors and conversations.
+- `src/features/pockets` — thread persistence, anchors, conversations, and provider orchestration.
 - `src/features/settings` — user-configurable behavior and hotkeys.
 - `src/lib` — deterministic parsers and utilities.
 - `src-tauri/src/commands` — narrow IPC boundary.
@@ -59,3 +61,5 @@ Provider latency or failure cannot block reviewing.
 - Every command returns actionable error text.
 - Commit history is native Git data; root commits compare against Git's empty tree.
 - Neovim handoff is RPC-only: a hidden helper connects to a configured existing server.
+- Codex explanation uses a hidden non-interactive process with an argument-safe command boundary; Windows command shims are handled inside Rust.
+- Every shipped child process uses one Windows-safe command factory with `CREATE_NO_WINDOW`, including Git status, history, diff, and content queries.

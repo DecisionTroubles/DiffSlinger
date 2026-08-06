@@ -1,6 +1,7 @@
 .changes-sidebar { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; border-right: 1px solid var(--border); background: var(--surface-1); }
 .sidebar-heading { position: relative; display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 10px; border-bottom: 1px solid var(--border); }
-.change-count { min-width: 22px; color: var(--faint); font: 10px var(--mono); }
+.project-add { width: 24px; height: 24px; flex: none; padding: 0; color: var(--muted); border: 0; border-radius: 3px; background: transparent; font-size: 17px; line-height: 1; }
+.project-add:hover { color: var(--text); background: var(--surface-2); }
 .repository-menu { min-width: 0; flex: 1; }
 .repository-menu summary { height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 7px; overflow: hidden; color: var(--text); border-radius: 3px; cursor: pointer; list-style: none; }
 .repository-menu summary::-webkit-details-marker { display: none; }
@@ -23,7 +24,9 @@
 .source-strip p { margin: 3px 0 7px; overflow: hidden; color: var(--muted); font-size: 10px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .source-stats, .file-stats { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
 .source-stats { color: var(--muted); font-size: 10px; }
-.commit-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 9px; color: var(--faint); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
+.commit-picker { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 5px; margin-top: 9px; }
+.commit-copy { height: 27px; padding: 0 5px; overflow: hidden; color: var(--accent); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font: 9px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.commit-copy:hover { color: var(--text); border-color: var(--border-strong); }
 .commit-picker select { min-width: 0; height: 27px; padding: 0 6px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font-size: 10px; text-transform: none; letter-spacing: 0; }
 .repository-error { margin-top: 8px; padding: 6px 7px; color: var(--deletion); border-left: 2px solid var(--deletion); background: var(--deletion-bg); font-size: 10px; line-height: 1.35; }
 .file-list { min-height: 0; overflow: auto; padding: 4px 5px; }

@@ -1,14 +1,28 @@
 import type { Component } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { reviewStore } from "../../features/review/reviewStore";
 import { openInNeovim } from "../../services/desktop";
 import { settingsStore } from "../../features/settings/settingsStore";
 import { moveReviewFile } from "../../features/review/repositoryController";
 import { syntaxStore } from "../../features/syntax/syntaxStore";
-import { Show } from "solid-js";
 import { IconButton } from "../common/IconButton";
+import { copyText } from "../../lib/clipboard";
 
 export const DiffToolbar: Component = () => {
+  const [copiedCommit, setCopiedCommit] = createSignal(false);
   const file = () => reviewStore.selectedFile();
+
+  async function copyCurrentCommit() {
+    const hash = reviewStore.selectedCommitHash();
+    if (!hash) return;
+    try {
+      await copyText(hash);
+      setCopiedCommit(true);
+      window.setTimeout(() => setCopiedCommit(false), 1200);
+    } catch {
+      reviewStore.setError("Could not copy commit hash.");
+    }
+  }
 
   async function openSelectedInNeovim() {
     try {
@@ -21,7 +35,9 @@ export const DiffToolbar: Component = () => {
   return (
     <div class="diff-toolbar">
       <div class="file-heading">
-        <span class="muted">{reviewStore.source.label.split(" · ")[0]}</span>
+        <Show when={reviewStore.sourceKind() === "commit"} fallback={<span class="muted">{reviewStore.source.label.split(" · ")[0]}</span>}>
+          <button type="button" class="commit-breadcrumb" title="Copy full commit hash" onClick={() => void copyCurrentCommit()}>{copiedCommit() ? "Copied" : reviewStore.selectedCommitHash().slice(0, 7)}</button>
+        </Show>
         <span class="path-divider">/</span>
         <strong>{file().path}</strong>
         <span class="addition">+{file().additions}</span>
@@ -30,6 +46,7 @@ export const DiffToolbar: Component = () => {
       </div>
 
       <div class="toolbar-actions">
+        <button type="button" class="explain-button" onClick={() => window.dispatchEvent(new Event("diffslinger:explain-selection"))}>Explain</button>
         <div class="segmented compact" aria-label="Diff layout">
           <button classList={{ active: reviewStore.diffMode() === "unified" }} onClick={() => reviewStore.setDiffMode("unified")}>Unified</button>
           <button classList={{ active: reviewStore.diffMode() === "split" }} onClick={() => reviewStore.setDiffMode("split")}>Split</button>

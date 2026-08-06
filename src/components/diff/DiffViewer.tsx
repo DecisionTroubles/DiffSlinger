@@ -1,12 +1,13 @@
 import type { Component } from "solid-js";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 import type { PocketAnchor } from "../../domain/pocket";
 import { reviewStore } from "../../features/review/reviewStore";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { DiffRow } from "./DiffRow";
-import { SelectionComposer } from "./SelectionComposer";
 import { syntaxStore } from "../../features/syntax/syntaxStore";
+import { settingsStore } from "../../features/settings/settingsStore";
+import { explainPocket } from "../../features/pockets/explanationController";
 
 interface RowSelection {
   startIndex: number;
@@ -17,6 +18,18 @@ export const DiffViewer: Component = () => {
   const [scrollElement, setScrollElement] = createSignal<HTMLDivElement>();
   const [selection, setSelection] = createSignal<RowSelection | null>(null);
   const rows = () => reviewStore.rows;
+
+  createEffect(() => {
+    reviewStore.source.id;
+    reviewStore.selectedFileId();
+    setSelection(null);
+    window.getSelection()?.removeAllRanges();
+  });
+
+  onMount(() => {
+    window.addEventListener("diffslinger:explain-selection", explainCurrentContext);
+    onCleanup(() => window.removeEventListener("diffslinger:explain-selection", explainCurrentContext));
+  });
 
   const virtualizer = createVirtualizer({
     get count() { return rows().length; },
@@ -32,30 +45,40 @@ export const DiffViewer: Component = () => {
     return new Set(rows().slice(value.startIndex, value.endIndex + 1).map((row) => row.id));
   });
 
-  function captureSelection() {
+  function captureSelection(): RowSelection | null {
     const nativeSelection = window.getSelection();
-    if (!nativeSelection || nativeSelection.isCollapsed) return;
+    if (!nativeSelection || nativeSelection.isCollapsed) return null;
     const startElement = elementFromNode(nativeSelection.anchorNode)?.closest<HTMLElement>("[data-row-id]");
     const endElement = elementFromNode(nativeSelection.focusNode)?.closest<HTMLElement>("[data-row-id]");
-    if (!startElement || !endElement) return;
+    if (!startElement || !endElement) return null;
 
     const first = rows().findIndex((row) => row.id === startElement.dataset.rowId);
     const last = rows().findIndex((row) => row.id === endElement.dataset.rowId);
-    if (first < 0 || last < 0) return;
-    setSelection({ startIndex: Math.min(first, last), endIndex: Math.max(first, last) });
+    if (first < 0 || last < 0) return null;
+    return { startIndex: Math.min(first, last), endIndex: Math.max(first, last) };
   }
 
-  function createPocket(question: string) {
-    const value = selection();
-    if (!value) return;
-    const start = rows()[value.startIndex];
-    const end = rows()[value.endIndex];
+  function selectNativeRows() {
+    const nextSelection = captureSelection();
+    setSelection(nextSelection);
+  }
+
+  function explainCurrentContext() {
+    const nextSelection = captureSelection();
+    if (nextSelection) setSelection(nextSelection);
+    const selected = nextSelection ?? selection();
+    createExplanation(selected);
+  }
+
+  function createExplanation(value: RowSelection | null) {
+    const start = value ? rows()[value.startIndex] : rows()[0];
+    const end = value ? rows()[value.endIndex] : rows().at(-1);
     if (!start || !end) {
       setSelection(null);
       return;
     }
     const lineValues = rows()
-      .slice(value.startIndex, value.endIndex + 1)
+      .slice(value?.startIndex ?? 0, (value?.endIndex ?? rows().length - 1) + 1)
       .flatMap((row) => [row.newLine, row.oldLine])
       .filter((line): line is number => line !== null);
     const anchor: PocketAnchor = {
@@ -66,24 +89,52 @@ export const DiffViewer: Component = () => {
       endLine: lineValues.length ? Math.max(...lineValues) : 0,
       hunkId: start.hunkId,
     };
-    const id = pocketStore.createPocket(reviewStore.source.id, anchor, question);
-    pocketStore.addMessage(id, "assistant", "Explanation provider is not configured yet. This pocket and its exact code anchor were saved locally.");
+    const scope = value ? "selection" : "file";
+    const context = buildDiffContext(value);
+    const existing = pocketStore.pockets().find((pocket) =>
+      pocket.sourceId === reviewStore.source.id
+      && pocket.anchor.fileId === reviewStore.selectedFileId()
+      && (pocket.scope ?? "selection") === scope
+      && pocket.context === context
+      && (scope === "file" || (pocket.anchor.startRowId === anchor.startRowId && pocket.anchor.endRowId === anchor.endRowId)),
+    );
+    if (existing) {
+      pocketStore.openPocket(existing.id);
+      window.getSelection()?.removeAllRanges();
+      setSelection(null);
+      return;
+    }
+    const file = reviewStore.selectedFile();
+    const id = pocketStore.createPocket({
+      sourceId: reviewStore.source.id,
+      sourceLabel: reviewStore.source.label,
+      repositoryPath: reviewStore.repositoryPath() ?? "",
+      filePath: file.path,
+      scope,
+      anchor,
+      question: value ? "Explain these selected changes." : "Explain this file diff.",
+      context,
+    });
+    void explainPocket(id);
     window.getSelection()?.removeAllRanges();
     setSelection(null);
   }
 
-  const lineLabel = () => {
-    const value = selection();
-    if (!value) return "";
-    const selected = rows().slice(value.startIndex, value.endIndex + 1);
-    const lines = selected.flatMap((row) => [row.newLine, row.oldLine]).filter((line): line is number => line !== null);
-    const min = Math.min(...lines);
-    const max = Math.max(...lines);
-    return min === max ? `Line ${min}` : `Lines ${min}–${max}`;
-  };
+  function buildDiffContext(value: RowSelection | null): string {
+    const limit = settingsStore.settings().aiContextLines;
+    const neighbors = Math.floor(limit / 2);
+    const start = value ? Math.max(0, value.startIndex - neighbors) : 0;
+    const end = value ? Math.min(rows().length - 1, value.endIndex + neighbors) : Math.min(rows().length - 1, limit - 1);
+    return rows().slice(start, end + 1).map((row, offset) => {
+      const index = start + offset;
+      const marker = value && index >= value.startIndex && index <= value.endIndex ? ">" : " ";
+      const kind = row.kind === "addition" ? "+" : row.kind === "deletion" ? "-" : " ";
+      return `${marker} ${row.oldLine ?? ""}\t${row.newLine ?? ""}\t${kind}${row.content}`;
+    }).join("\n");
+  }
 
   return (
-    <div class="diff-viewport" ref={setScrollElement} onMouseUp={captureSelection}>
+    <div class="diff-viewport" ref={setScrollElement} onMouseUp={selectNativeRows}>
       <div class="virtual-diff" style={{ height: `${virtualizer.getTotalSize()}px` }}>
         <For each={virtualizer.getVirtualItems()}>
           {(virtualRow) => {
@@ -101,7 +152,12 @@ export const DiffViewer: Component = () => {
                       <DiffRow
                         row={value}
                         mode={reviewStore.diffMode()}
-                        pockets={pocketStore.pockets().filter((pocket) => pocket.anchor.fileId === reviewStore.selectedFileId() && pocket.anchor.endRowId === value.id)}
+                        pockets={pocketStore.pockets().filter((pocket) =>
+                          pocket.sourceId === reviewStore.source.id
+                          && pocket.anchor.fileId === reviewStore.selectedFileId()
+                          && (pocket.scope ?? "selection") === "selection"
+                          && pocket.anchor.endRowId === value.id,
+                        )}
                         oldTokens={value.oldLine ? syntaxStore.oldLines()[value.oldLine - 1] : undefined}
                         newTokens={value.newLine ? syntaxStore.newLines()[value.newLine - 1] : undefined}
                         selected={selectedIds().has(value.id)}
@@ -115,10 +171,7 @@ export const DiffViewer: Component = () => {
           }}
         </For>
       </div>
-      <Show when={selection()}>
-        <SelectionComposer lineLabel={lineLabel()} onCancel={() => setSelection(null)} onSubmit={createPocket} />
-      </Show>
-      <div class="keyboard-hints"><kbd>J/K</kbd> files <kbd>E</kbd> explain <kbd>V</kbd> viewed</div>
+      <div class="keyboard-hints"><kbd>J/K</kbd> files <kbd>E</kbd> explain file/selection <kbd>V</kbd> viewed</div>
     </div>
   );
 };

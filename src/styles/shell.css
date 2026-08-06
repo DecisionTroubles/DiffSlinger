@@ -13,13 +13,13 @@
 .route-title { font-size: 11px; font-weight: 600; }
 .review-layout { min-width: 0; min-height: 0; display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
 .review-layout.sidebar-closed { grid-template-columns: minmax(0, 1fr); }
-.review-layout.pockets-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--pocket-width); }
-.review-layout.sidebar-closed.pockets-open { grid-template-columns: minmax(0, 1fr) var(--pocket-width); }
+.review-layout.pockets-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--thread-width); }
+.review-layout.sidebar-closed.pockets-open { grid-template-columns: minmax(0, 1fr) var(--thread-width); }
 .diff-workspace { min-width: 0; min-height: 0; display: grid; grid-template-rows: 44px minmax(0, 1fr); background: var(--bg); }
 .empty-review { grid-row: 1 / -1; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--muted); }
 .empty-review strong { color: var(--text); font-weight: 600; }
 @media (max-width: 920px) {
   .source-tabs button { min-width: auto; padding-inline: 7px; }
-  .review-layout.pockets-open, .review-layout.sidebar-closed.pockets-open { grid-template-columns: minmax(0, 1fr) var(--pocket-width); }
+  .review-layout.pockets-open, .review-layout.sidebar-closed.pockets-open { grid-template-columns: minmax(0, 1fr) var(--thread-width); }
   .review-layout.pockets-open .changes-sidebar { display: none; }
 }

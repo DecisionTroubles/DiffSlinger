@@ -4,15 +4,27 @@ import { eventMatchesHotkey } from "../lib/hotkeys";
 import { reviewStore } from "../features/review/reviewStore";
 import { pocketStore } from "../features/pockets/pocketStore";
 import { settingsStore } from "../features/settings/settingsStore";
-import { moveReviewFile } from "../features/review/repositoryController";
+import { chooseRepository, moveReviewFile, selectReviewSource } from "../features/review/repositoryController";
+import { cycleSourceKind } from "../domain/reviewSources";
 
 export const GlobalShortcuts: Component = () => {
   onMount(() => {
     const handleKeydown = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.key === "Tab") {
+        event.preventDefault();
+        void selectReviewSource(cycleSourceKind(reviewStore.sourceKind(), event.shiftKey ? -1 : 1));
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        void chooseRepository();
+        return;
+      }
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
       const hotkeys = settingsStore.settings().hotkeys;
       if (eventMatchesHotkey(event, hotkeys.toggleSidebar)) reviewStore.setSidebarOpen((open) => !open);
       else if (eventMatchesHotkey(event, hotkeys.togglePockets)) pocketStore.setPanelOpen((open) => !open);
+      else if (eventMatchesHotkey(event, hotkeys.explainSelection)) window.dispatchEvent(new Event("diffslinger:explain-selection"));
       else if (eventMatchesHotkey(event, hotkeys.markViewed)) reviewStore.toggleViewed();
       else if (eventMatchesHotkey(event, hotkeys.nextFile)) void moveReviewFile(1);
       else if (eventMatchesHotkey(event, hotkeys.previousFile)) void moveReviewFile(-1);

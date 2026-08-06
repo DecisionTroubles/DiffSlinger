@@ -1,5 +1,5 @@
 import type { Component } from "solid-js";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import { SettingSection } from "../components/settings/SettingSection";
 import { HotkeyInput } from "../components/settings/HotkeyInput";
 import { settingsStore } from "../features/settings/settingsStore";
@@ -7,8 +7,8 @@ import type { HotkeySettings } from "../domain/settings";
 
 const hotkeyLabels: Record<keyof HotkeySettings, string> = {
   toggleSidebar: "Toggle changes sidebar",
-  togglePockets: "Toggle pocket tree",
-  explainSelection: "Explain selected lines",
+  togglePockets: "Toggle file threads",
+  explainSelection: "Explain file or selected lines",
   markViewed: "Mark file viewed",
   nextFile: "Next file",
   previousFile: "Previous file",
@@ -33,7 +33,12 @@ export const SettingsPage: Component = () => {
         <label class="setting-row"><span>Server address</span><input class="wide-input" value={settingsStore.settings().neovimServerAddress} onInput={(event) => update("neovimServerAddress", event.currentTarget.value)} /></label>
       </SettingSection>
 
-      <SettingSection title="AI context" description="Limits sent with pocket questions. AI never blocks review navigation.">
+      <SettingSection title="AI context" description="Limits sent with review questions. AI never blocks review navigation.">
+        <label class="setting-row"><span>Provider</span><select value={settingsStore.settings().aiProvider ?? "none"} onChange={(event) => update("aiProvider", event.currentTarget.value as "codex" | "none")}><option value="codex">Codex CLI</option><option value="none">Disabled</option></select></label>
+        <Show when={settingsStore.settings().aiProvider === "codex"}>
+          <label class="setting-row"><span>Codex executable</span><input class="wide-input" value={settingsStore.settings().codexCommand} onInput={(event) => update("codexCommand", event.currentTarget.value)} /></label>
+          <label class="setting-row"><span>Model override</span><input class="wide-input" placeholder="Use Codex default" value={settingsStore.settings().codexModel} onInput={(event) => update("codexModel", event.currentTarget.value)} /></label>
+        </Show>
         <label class="setting-row"><span>Maximum neighboring lines</span><input type="number" min="10" max="400" value={settingsStore.settings().aiContextLines} onChange={(event) => update("aiContextLines", Number(event.currentTarget.value))} /></label>
       </SettingSection>
 

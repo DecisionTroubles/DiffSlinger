@@ -1,17 +1,32 @@
 import type { Component } from "solid-js";
-import { For, Show } from "solid-js";
-import { selectCommit, selectReviewFile } from "../../features/review/repositoryController";
+import { createSignal, For, Show } from "solid-js";
+import { chooseRepository, selectCommit, selectReviewFile } from "../../features/review/repositoryController";
 import { reviewStore } from "../../features/review/reviewStore";
 import { RepositoryMenu } from "./RepositoryMenu";
+import { copyText } from "../../lib/clipboard";
 
 export const ChangesSidebar: Component = () => {
+  const [copiedCommit, setCopiedCommit] = createSignal(false);
   const reviewedCount = () => reviewStore.viewedFiles().size;
+  const selectedCommit = () => reviewStore.commits.find((commit) => commit.hash === reviewStore.selectedCommitHash());
+
+  async function copyCommit() {
+    const commit = selectedCommit();
+    if (!commit) return;
+    try {
+      await copyText(commit.hash);
+      setCopiedCommit(true);
+      window.setTimeout(() => setCopiedCommit(false), 1200);
+    } catch {
+      reviewStore.setError("Could not copy commit hash.");
+    }
+  }
 
   return (
     <aside class="changes-sidebar" aria-label="Changed files">
       <div class="sidebar-heading">
         <RepositoryMenu />
-        <span class="change-count">{reviewStore.files.length}</span>
+        <button type="button" class="project-add" title="Open repository (Ctrl+O)" aria-label="Open repository" onClick={() => void chooseRepository()}>+</button>
       </div>
 
       <div class="source-summary">
@@ -25,14 +40,14 @@ export const ChangesSidebar: Component = () => {
           </div>
         </section>
         <Show when={reviewStore.sourceKind() === "commit" && reviewStore.commits.length > 0}>
-          <label class="commit-picker">
-            <span>Commit</span>
+          <div class="commit-picker">
+            <button type="button" class="commit-copy" title="Copy full commit hash" onClick={() => void copyCommit()}>{copiedCommit() ? "Copied" : selectedCommit()?.hash.slice(0, 7)}</button>
             <select value={reviewStore.selectedCommitHash()} onChange={(event) => void selectCommit(event.currentTarget.value)}>
               <For each={reviewStore.commits}>
-                {(commit) => <option value={commit.hash}>{commit.shortHash} · {commit.subject}</option>}
+                {(commit) => <option value={commit.hash}>{commit.hash.slice(0, 7)} · {commit.subject}</option>}
               </For>
             </select>
-          </label>
+          </div>
         </Show>
         <Show when={reviewStore.error()}>{(error) => <div class="repository-error">{error()}</div>}</Show>
       </div>

@@ -1,8 +1,9 @@
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use crate::domain::repository::NeovimRequest;
 use crate::error::AppError;
+use crate::services::hidden_process::hidden_command;
 
 pub struct NeovimService;
 
@@ -63,13 +64,8 @@ fn run_hidden<const N: usize>(
     directory: &Path,
     args: [&str; N],
 ) -> Result<Output, AppError> {
-    let mut process = Command::new(command);
+    let mut process = hidden_command(command);
     process.current_dir(directory).args(args);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        process.creation_flags(0x08000000);
-    }
     process
         .output()
         .map_err(|error| AppError::Neovim(error.to_string()))

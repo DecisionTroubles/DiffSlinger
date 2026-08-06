@@ -11,6 +11,8 @@ pub enum AppError {
     Git(String),
     #[error("could not launch Neovim: {0}")]
     Neovim(String),
+    #[error("Codex explanation failed: {0}")]
+    Codex(String),
     #[error("filesystem error: {0}")]
     Io(#[from] std::io::Error),
 }

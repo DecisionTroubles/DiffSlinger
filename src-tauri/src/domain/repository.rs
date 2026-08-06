@@ -64,3 +64,12 @@ pub struct NeovimRequest {
     pub command: String,
     pub server_address: String,
 }
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExplainRequest {
+    pub repository_path: String,
+    pub prompt: String,
+    pub command: String,
+    pub model: Option<String>,
+}

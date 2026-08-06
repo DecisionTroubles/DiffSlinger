@@ -4,19 +4,23 @@
 
 - Sidebar toggles without losing selected file.
 - Source selector supports agent step, commit, pull request, and working tree.
+- `Ctrl+Tab` cycles source kinds; `Ctrl+Shift+Tab` cycles in reverse.
+- Commit controls show a seven-character hash and copy the complete hash when activated.
+- Project opening is available through a direct add button and `Ctrl+O`.
 - Diff switches between unified and split views.
 - Neovim action is an icon button with accessible label and a configurable executable. Arguments are passed directly; no shell command string is evaluated.
 - Files and hunks support viewed state and keyboard navigation.
 
-## Pockets
+## AI review
 
-1. Reviewer highlights changed lines.
-2. Reviewer opens explanation composer.
-3. Question saves immediately as a collapsed pocket.
-4. Pocket tree groups conversations by source and file.
-5. Selecting a pocket opens its file, scrolls to its block, and expands its conversation.
-6. Changed anchors show an outdated state.
+1. Reviewer presses `E` or Explain with no selection to explain the current file diff.
+2. Reviewer highlights changed lines and presses `E` to explain only that block.
+3. Explanation opens in a 90% review workspace with conversation and raw-context views.
+4. Codex responses render as sanitized Markdown with headings, lists, tables, inline code, and code blocks.
+5. Current-file thread rail contains only conversations for the active source and file.
+6. Separate searchable thread explorer provides current-source and all-source history; new threads retain repository/source metadata for navigation restoration.
+7. Follow-ups and quick actions reuse bounded context through the read-only Codex provider.
 
 ## Settings
 
-Dedicated settings route owns appearance, diff behavior, integrations, hotkeys, and AI context limits.
+Dedicated settings route owns appearance, diff behavior, integrations, hotkeys, AI provider, Codex executable/model, and context limits. First launch asks whether to use Codex or continue without AI.

@@ -3,7 +3,9 @@ import { Show } from "solid-js";
 import { ChangesSidebar } from "../components/sidebar/ChangesSidebar";
 import { DiffToolbar } from "../components/diff/DiffToolbar";
 import { DiffViewer } from "../components/diff/DiffViewer";
-import { PocketTree } from "../components/pockets/PocketTree";
+import { ThreadRail } from "../components/pockets/ThreadRail";
+import { AIWorkspace } from "../components/pockets/AIWorkspace";
+import { ThreadExplorer } from "../components/pockets/ThreadExplorer";
 import { reviewStore } from "../features/review/reviewStore";
 import { pocketStore } from "../features/pockets/pocketStore";
 
@@ -16,6 +18,8 @@ export const ReviewPage: Component = () => (
         <DiffViewer />
       </Show>
     </section>
-    <Show when={pocketStore.panelOpen()}><PocketTree /></Show>
+    <Show when={pocketStore.panelOpen()}><ThreadRail /></Show>
+    <Show when={pocketStore.workspaceOpen()}><AIWorkspace /></Show>
+    <Show when={pocketStore.explorerOpen()}><ThreadExplorer /></Show>
   </main>
 );
