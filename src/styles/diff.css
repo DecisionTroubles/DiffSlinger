@@ -1,9 +1,9 @@
 .diff-toolbar { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--border); background: var(--surface-1); }
 .file-heading, .toolbar-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.file-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); }
-.commit-breadcrumb { padding: 2px 4px; color: var(--accent); border: 0; border-radius: 3px; background: transparent; font: 10px var(--mono); }
+.file-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: calc(var(--font-size) - 1px) var(--mono); }
+.commit-breadcrumb { padding: 2px 4px; color: var(--accent); border: 0; border-radius: 3px; background: transparent; font: 11px var(--mono); }
 .commit-breadcrumb:hover { color: var(--text); background: var(--surface-2); }
-.syntax-status { color: var(--faint); font-size: 10px; }
+.syntax-status { color: var(--faint); font-size: calc(var(--font-size) - 2px); }
 .path-divider { color: var(--faint); }
 .viewed-button { height: 32px; padding: 0 11px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); background: transparent; }
 .viewed-button.active { color: var(--addition); border-color: #2b6a55; }
@@ -12,7 +12,7 @@
 .diff-viewport { position: relative; min-width: 0; min-height: 0; overflow: auto; background: var(--bg); contain: strict; }
 .virtual-diff { position: relative; min-width: 760px; }
 .virtual-row { position: absolute; inset: 0 0 auto 0; width: 100%; }
-.diff-row { position: relative; min-height: var(--line-height); display: grid; font: 12px/var(--line-height) var(--mono); border-bottom: 1px solid rgba(255,255,255,0.015); }
+.diff-row { position: relative; min-height: var(--line-height); display: grid; font: calc(var(--font-size) - 1px)/var(--line-height) var(--mono); border-bottom: 1px solid rgba(255,255,255,0.015); }
 .diff-row.unified { grid-template-columns: 50px 50px 24px minmax(0, 1fr); }
 .diff-row.split { grid-template-columns: 1fr 1fr; }
 .diff-row.addition { background: var(--addition-bg); }
@@ -32,4 +32,4 @@
 .pocket-marker { display: flex; gap: 6px; align-items: center; max-width: 180px; height: 20px; padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b8c0cd; background: #191e25; border: 1px solid #4a5362; border-radius: 4px; font: 10px/1.2 Inter, sans-serif; }
 .pocket-marker span { color: var(--muted); }
 .pocket-marker.outdated { color: var(--warning); border-color: #775f2f; }
-.keyboard-hints { position: sticky; z-index: 2; float: right; right: 10px; bottom: 7px; padding: 4px 6px; color: var(--faint); background: var(--bg); font-size: 10px; }
+.keyboard-hints { position: sticky; z-index: 2; float: right; right: 10px; bottom: 7px; padding: 4px 6px; color: var(--faint); background: var(--bg); font-size: calc(var(--font-size) - 2px); }

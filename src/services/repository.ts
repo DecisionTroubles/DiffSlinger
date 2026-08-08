@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ChangedFile, CommitSummary, SourceKind } from "../domain/review";
+import type { ChangedFile, CommitSummary, SourceKind, StepSummary } from "../domain/review";
 
 interface InspectRepositoryRequest {
   repositoryPath: string;
@@ -25,4 +25,20 @@ export async function loadFileDiff(request: InspectRepositoryRequest & { filePat
 
 export async function listCommits(repositoryPath: string): Promise<CommitSummary[]> {
   return invoke<CommitSummary[]>("list_commits", { repositoryPath });
+}
+
+export async function watchRepository(repositoryPath: string): Promise<void> {
+  return invoke("watch_repository", { repositoryPath });
+}
+
+export async function startRepositoryTracking(repositoryPath: string): Promise<StepSummary[]> {
+  return invoke<StepSummary[]>("start_repository_tracking", { repositoryPath });
+}
+
+export async function captureRepositoryStep(repositoryPath: string): Promise<StepSummary | null> {
+  return invoke<StepSummary | null>("capture_repository_step", { repositoryPath });
+}
+
+export async function listRepositorySteps(repositoryPath: string): Promise<StepSummary[]> {
+  return invoke<StepSummary[]>("list_repository_steps", { repositoryPath });
 }

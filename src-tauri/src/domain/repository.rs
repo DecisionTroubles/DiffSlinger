@@ -43,8 +43,22 @@ pub struct CommitSummary {
     pub hash: String,
     pub short_hash: String,
     pub subject: String,
+    pub body: String,
     pub author: String,
     pub authored_date: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StepSummary {
+    pub id: String,
+    pub sequence: u64,
+    pub base: String,
+    pub head: String,
+    pub created_at: u64,
+    pub files_changed: usize,
+    pub additions: u64,
+    pub deletions: u64,
 }
 
 #[derive(Debug, Serialize)]

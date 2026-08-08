@@ -13,6 +13,8 @@ pub enum AppError {
     Neovim(String),
     #[error("Codex explanation failed: {0}")]
     Codex(String),
+    #[error("repository watcher failed: {0}")]
+    Watch(String),
     #[error("filesystem error: {0}")]
     Io(#[from] std::io::Error),
 }

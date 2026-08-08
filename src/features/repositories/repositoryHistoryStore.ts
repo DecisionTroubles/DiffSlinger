@@ -1,12 +1,13 @@
 import { createSignal } from "solid-js";
 import type { RecentRepository } from "../../domain/repository";
+import { normalizeRecentRepositories } from "./repositoryHistory";
 
 const storageKey = "diffslinger.repositories";
 
 function readRepositories(): RecentRepository[] {
   try {
-    const value = JSON.parse(localStorage.getItem(storageKey) ?? "[]") as RecentRepository[];
-    return Array.isArray(value) ? value.slice(0, 12) : [];
+    const value = JSON.parse(localStorage.getItem(storageKey) ?? "[]") as unknown;
+    return normalizeRecentRepositories(value);
   } catch {
     return [];
   }
@@ -25,7 +26,7 @@ function remember(path: string) {
 }
 
 function remove(path: string) {
-  persist(repositories().filter((item) => item.path !== path));
+  persist(repositories().filter((item) => item.path.toLowerCase() !== path.toLowerCase()));
 }
 
 function persist(next: RecentRepository[]) {

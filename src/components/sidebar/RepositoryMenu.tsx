@@ -8,26 +8,30 @@ import { Icon } from "../common/Icon";
 export const RepositoryMenu: Component = () => {
   let menu: HTMLDetailsElement | undefined;
   const currentName = () => reviewStore.repositoryPath()?.replace(/[\\/]$/, "").split(/[\\/]/).at(-1) ?? "Choose repository";
+  const projectCount = () => repositoryHistoryStore.repositories().length;
 
   return (
     <details class="repository-menu" ref={menu}>
       <summary title={reviewStore.repositoryPath() ?? "Choose repository"}>
-        <span>{currentName()}</span>
+        <span class="repository-summary-copy">
+          <strong>{currentName()}</strong>
+          <small>{projectCount()} saved</small>
+        </span>
         <Icon name="chevron-down" size={13} />
       </summary>
       <div class="repository-popover">
         <button type="button" class="repository-add" onClick={() => { menu!.open = false; void chooseRepository(); }}>
           <Icon name="plus" size={14} /> Open repository
         </button>
-        <Show when={repositoryHistoryStore.repositories().length}>
-          <div class="repository-list-label">Recent</div>
+        <div class="repository-list-label">Saved projects · {projectCount()}</div>
+        <Show when={projectCount() > 0} fallback={<div class="repository-empty">Opened projects appear here</div>}>
           <For each={repositoryHistoryStore.repositories()}>
             {(repository) => (
-              <div class="repository-row" classList={{ active: repository.path === reviewStore.repositoryPath() }}>
+              <div class="repository-row" classList={{ active: repository.path.toLowerCase() === reviewStore.repositoryPath()?.toLowerCase() }}>
                 <button type="button" class="repository-select" onClick={() => { menu!.open = false; void openRepository(repository.path); }}>
                   <span>{repository.name}</span><small>{repository.path}</small>
                 </button>
-                <button type="button" class="repository-remove" aria-label={`Forget ${repository.name}`} title="Remove from recent repositories" onClick={() => repositoryHistoryStore.remove(repository.path)}>×</button>
+                <button type="button" class="repository-remove" aria-label={`Forget ${repository.name}`} title="Remove from saved projects" onClick={() => repositoryHistoryStore.remove(repository.path)}>×</button>
               </div>
             )}
           </For>

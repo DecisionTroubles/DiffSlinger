@@ -24,8 +24,20 @@ export interface CommitSummary {
   hash: string;
   shortHash: string;
   subject: string;
+  body: string;
   author: string;
   authoredDate: string;
+}
+
+export interface StepSummary {
+  id: string;
+  sequence: number;
+  base: string;
+  head: string;
+  createdAt: number;
+  filesChanged: number;
+  additions: number;
+  deletions: number;
 }
 
 export interface DiffRow {

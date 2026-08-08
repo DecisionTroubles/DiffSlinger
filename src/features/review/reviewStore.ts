@@ -1,6 +1,6 @@
 import { batch, createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { ChangedFile, CommitSummary, DiffMode, DiffRow, ReviewSource, SourceKind } from "../../domain/review";
+import type { ChangedFile, CommitSummary, DiffMode, DiffRow, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
 import { emptySource } from "../../domain/reviewSources";
 
 const [sourceKind, setSourceKind] = createSignal<SourceKind>(emptySource.kind);
@@ -12,10 +12,12 @@ const [loading, setLoading] = createSignal(false);
 const [error, setError] = createSignal<string | null>(null);
 const [viewedFiles, setViewedFiles] = createSignal(new Set<string>());
 const [selectedCommitHash, setSelectedCommitHash] = createSignal("");
+const [selectedStepId, setSelectedStepId] = createSignal("");
 const [source, setSource] = createStore<ReviewSource>(emptySource);
 const [files, setFiles] = createStore<ChangedFile[]>([]);
 const [rows, setRows] = createStore<DiffRow[]>([]);
 const [commits, setCommits] = createStore<CommitSummary[]>([]);
+const [steps, setSteps] = createStore<StepSummary[]>([]);
 
 const selectedFile = () => files.find((file) => file.id === selectedFileId()) ?? files[0];
 
@@ -52,6 +54,19 @@ function clearReview(nextSource: ReviewSource, path: string) {
   loadReview(nextSource, [], [], path);
 }
 
+function refreshReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows: DiffRow[], path: string) {
+  batch(() => {
+    const nextSelected = nextFiles.some((file) => file.id === selectedFileId())
+      ? selectedFileId()
+      : nextFiles[0]?.id ?? "";
+    setSelectedFileId(nextSelected);
+    setSource(reconcile(nextSource));
+    setFiles(reconcile(nextFiles));
+    setRows(reconcile(nextRows));
+    setRepositoryPath(path);
+  });
+}
+
 export const reviewStore = {
   source,
   files,
@@ -75,9 +90,15 @@ export const reviewStore = {
   setCommits: (nextCommits: CommitSummary[]) => setCommits(reconcile(nextCommits)),
   selectedCommitHash,
   setSelectedCommitHash,
+  steps,
+  setSteps: (nextSteps: StepSummary[]) => setSteps(reconcile(nextSteps)),
+  addStep: (step: StepSummary) => setSteps(steps.length, step),
+  selectedStepId,
+  setSelectedStepId,
   toggleViewed,
   moveFile,
   loadReview,
+  refreshReview,
   clearReview,
   setRows: (nextRows: DiffRow[]) => setRows(reconcile(nextRows)),
 };

@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import type { CommitSummary, ReviewSource, SourceKind } from "../../domain/review";
+import type { CommitSummary, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
 import { parseUnifiedDiff } from "../../lib/parseUnifiedDiff";
 import { inspectRepository, listCommits, loadFileDiff } from "../../services/repository";
 import { repositoryHistoryStore } from "../repositories/repositoryHistoryStore";
@@ -35,6 +35,10 @@ export async function selectReviewSource(kind: SourceKind): Promise<void> {
     await loadCommitHistory(repositoryPath);
     return;
   }
+  if (kind === "agent-step") {
+    await loadStepHistory(repositoryPath);
+    return;
+  }
   loadGeneration += 1;
   reviewStore.setCommits([]);
   reviewStore.setSelectedCommitHash("");
@@ -48,6 +52,53 @@ export async function selectCommit(hash: string): Promise<void> {
   if (!repositoryPath || !commit) return;
   reviewStore.setSelectedCommitHash(hash);
   await loadSource(repositoryPath, "commit", commit);
+}
+
+export async function selectStep(id: string): Promise<void> {
+  const repositoryPath = reviewStore.repositoryPath();
+  const step = reviewStore.steps.find((item) => item.id === id);
+  if (!repositoryPath || !step) return;
+  reviewStore.setSelectedStepId(id);
+  await loadStepData(repositoryPath, step);
+}
+
+async function loadStepHistory(repositoryPath: string) {
+  const selected = reviewStore.steps.find((item) => item.id === reviewStore.selectedStepId())
+    ?? reviewStore.steps.at(-1);
+  if (!selected) {
+    reviewStore.clearReview(emptyAdapterSource("agent-step", repositoryName(repositoryPath)), repositoryPath);
+    void syntaxStore.highlight("", null, null);
+    return;
+  }
+  reviewStore.setSelectedStepId(selected.id);
+  await loadStepData(repositoryPath, selected);
+}
+
+async function loadStepData(repositoryPath: string, step: StepSummary) {
+  const generation = ++loadGeneration;
+  reviewStore.setLoading(true);
+  reviewStore.setError(null);
+  const request = {
+    repositoryPath,
+    sourceKind: "agent-step" as const,
+    base: step.base,
+    head: step.head,
+    contextLines: settingsStore.settings().contextLines,
+  };
+  try {
+    const files = await inspectRepository(request);
+    const firstPayload = files[0]
+      ? await loadFileDiff({ ...request, filePath: files[0].path })
+      : { diff: "", oldContent: "", newContent: "" };
+    if (generation !== loadGeneration) return;
+    reviewStore.loadReview(buildStepSource(repositoryPath, step), files, parseUnifiedDiff(firstPayload.diff), repositoryPath);
+    reviewStore.setSelectedStepId(step.id);
+    void syntaxStore.highlight(files[0]?.path ?? "", firstPayload.oldContent, firstPayload.newContent);
+  } catch (error) {
+    if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
+  } finally {
+    if (generation === loadGeneration) reviewStore.setLoading(false);
+  }
 }
 
 async function loadCommitHistory(repositoryPath: string) {
@@ -119,10 +170,12 @@ export async function selectReviewFile(fileId: string): Promise<void> {
 
   reviewStore.setLoading(true);
   try {
+    const step = reviewStore.steps.find((item) => item.id === reviewStore.selectedStepId());
     const payload = await loadFileDiff({
       repositoryPath,
       sourceKind: reviewStore.sourceKind(),
-      head: reviewStore.selectedCommitHash() || undefined,
+      base: reviewStore.sourceKind() === "agent-step" ? step?.base : undefined,
+      head: reviewStore.sourceKind() === "agent-step" ? step?.head : reviewStore.selectedCommitHash() || undefined,
       contextLines: settingsStore.settings().contextLines,
       filePath: file.path,
     });
@@ -133,6 +186,30 @@ export async function selectReviewFile(fileId: string): Promise<void> {
     if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
   } finally {
     if (generation === loadGeneration) reviewStore.setLoading(false);
+  }
+}
+
+export async function refreshWorkingTree(): Promise<void> {
+  if (reviewStore.sourceKind() !== "working-tree") return;
+  const repositoryPath = reviewStore.repositoryPath();
+  if (!repositoryPath) return;
+  const generation = ++loadGeneration;
+  const request = {
+    repositoryPath,
+    sourceKind: "working-tree" as const,
+    contextLines: settingsStore.settings().contextLines,
+  };
+  try {
+    const files = await inspectRepository(request);
+    const selected = files.find((file) => file.id === reviewStore.selectedFileId()) ?? files[0];
+    const payload = selected
+      ? await loadFileDiff({ ...request, filePath: selected.path })
+      : { diff: "", oldContent: "", newContent: "" };
+    if (generation !== loadGeneration) return;
+    reviewStore.refreshReview(buildSource("working-tree", repositoryPath, files), files, parseUnifiedDiff(payload.diff), repositoryPath);
+    void syntaxStore.highlight(selected?.path ?? "", payload.oldContent, payload.newContent);
+  } catch (error) {
+    if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
   }
 }
 
@@ -150,10 +227,22 @@ function buildSource(kind: "working-tree" | "commit", path: string, files: typeo
     id: kind === "commit" ? `commit:${commit?.hash}` : `working-tree:${path}`,
     kind,
     label: kind === "commit" ? `Commit · ${commit?.hash.slice(0, 7)}` : `Working tree · ${repositoryName(path)}`,
-    description: kind === "commit" ? `${commit?.subject} · ${commit?.author} · ${commit?.authoredDate}` : "Uncommitted repository changes",
+    description: kind === "commit" ? `${commit?.author} · ${commit?.authoredDate}` : "Uncommitted repository changes",
     filesChanged: files.length,
     additions,
     deletions,
+  };
+}
+
+function buildStepSource(path: string, step: StepSummary): ReviewSource {
+  return {
+    id: `agent-step:${step.id}`,
+    kind: "agent-step",
+    label: `Step ${step.sequence} · ${repositoryName(path)}`,
+    description: `Captured ${new Date(step.createdAt).toLocaleTimeString()} after edit activity`,
+    filesChanged: step.filesChanged,
+    additions: step.additions,
+    deletions: step.deletions,
   };
 }
 

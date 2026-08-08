@@ -18,9 +18,10 @@
   --deletion: #f08b99;
   --deletion-bg: #382026;
   --warning: #e5b962;
-  --line-height: 25px;
+  --font-size: 14px;
+  --line-height: calc(var(--font-size) + 13px);
   --header-height: 44px;
-  --sidebar-width: 282px;
+  --sidebar-width: 320px;
   --thread-width: 236px;
   --radius: 4px;
   --mono: "Berkeley Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;

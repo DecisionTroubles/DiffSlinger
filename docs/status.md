@@ -11,6 +11,7 @@
 - Async Shiki highlighting in a Web Worker with per-language chunks and plain-text fallback.
 - Native repository folder picker and configurable Neovim executable.
 - Remembered recent repositories with automatic restore, switching, and removal.
+- Explicit saved-project switcher with count, validated persistence entries, and visible empty state.
 - Working-tree and commit-history switching, including root-commit diffs.
 - Selectable agent-step and pull-request states with explicit empty-adapter messaging.
 - RPC-only Neovim handoff without a visible Windows console.
@@ -25,11 +26,15 @@
 - Windows GUI-subsystem executable without an attached console window.
 - Hidden Windows child-process boundary for Git, Codex, and Neovim; repository actions no longer create transient consoles.
 - Flat dark visual system without shadows or gradients.
+- Live native repository watching with state-preserving working-tree refresh.
+- Provider-neutral, session-local edit-burst steps backed by isolated Git checkpoints.
+- Larger core typography and persisted pointer/keyboard-resizable changes sidebar.
+- Persisted live font-size control plus wrapped commit subjects and collapsible commit bodies.
 
 ## Deliberately pending
 
 - Claude and Cursor explanation providers. Codex CLI is the first implemented provider.
-- Agent-step provenance capture and pull-request remote resolution. Their tabs are navigable, but remain empty until provider adapters write source records.
+- Exact provider turn provenance and pull-request remote resolution. Inferred edit-burst steps work now; provider adapters will add authoritative turn identity.
 - SQLite migration for larger indexed multi-repository thread history. Current conversations use local application storage.
 - Packaged-app performance benchmark suite described in [performance.md](performance.md).
 

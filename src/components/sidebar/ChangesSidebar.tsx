@@ -1,6 +1,6 @@
 import type { Component } from "solid-js";
 import { createSignal, For, Show } from "solid-js";
-import { chooseRepository, selectCommit, selectReviewFile } from "../../features/review/repositoryController";
+import { chooseRepository, selectCommit, selectReviewFile, selectStep } from "../../features/review/repositoryController";
 import { reviewStore } from "../../features/review/reviewStore";
 import { RepositoryMenu } from "./RepositoryMenu";
 import { copyText } from "../../lib/clipboard";
@@ -9,6 +9,7 @@ export const ChangesSidebar: Component = () => {
   const [copiedCommit, setCopiedCommit] = createSignal(false);
   const reviewedCount = () => reviewStore.viewedFiles().size;
   const selectedCommit = () => reviewStore.commits.find((commit) => commit.hash === reviewStore.selectedCommitHash());
+  const newestSteps = () => [...reviewStore.steps].reverse();
 
   async function copyCommit() {
     const commit = selectedCommit();
@@ -32,7 +33,23 @@ export const ChangesSidebar: Component = () => {
       <div class="source-summary">
         <section class="source-strip">
           <strong>{reviewStore.source.label}</strong>
-          <p>{reviewStore.source.description}</p>
+          <Show
+            when={reviewStore.sourceKind() === "commit" && selectedCommit()}
+            fallback={<p>{reviewStore.source.description}</p>}
+          >
+            {(commit) => (
+              <div class="commit-message">
+                <p class="commit-subject">{commit().subject}</p>
+                <span class="commit-meta">{commit().author} · {commit().authoredDate}</span>
+                <Show when={commit().body}>
+                  <details class="commit-body">
+                    <summary>Commit body</summary>
+                    <p>{commit().body}</p>
+                  </details>
+                </Show>
+              </div>
+            )}
+          </Show>
           <div class="source-stats">
             <span>{reviewStore.source.filesChanged} files</span>
             <span class="addition">+{reviewStore.source.additions}</span>
@@ -45,6 +62,16 @@ export const ChangesSidebar: Component = () => {
             <select value={reviewStore.selectedCommitHash()} onChange={(event) => void selectCommit(event.currentTarget.value)}>
               <For each={reviewStore.commits}>
                 {(commit) => <option value={commit.hash}>{commit.hash.slice(0, 7)} · {commit.subject}</option>}
+              </For>
+            </select>
+          </div>
+        </Show>
+        <Show when={reviewStore.sourceKind() === "agent-step" && reviewStore.steps.length > 0}>
+          <div class="step-picker">
+            <span>STEP</span>
+            <select value={reviewStore.selectedStepId()} onChange={(event) => void selectStep(event.currentTarget.value)}>
+              <For each={newestSteps()}>
+                {(step) => <option value={step.id}>Step {step.sequence} · {new Date(step.createdAt).toLocaleTimeString()}</option>}
               </For>
             </select>
           </div>

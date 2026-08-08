@@ -1,4 +1,7 @@
 .changes-sidebar { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; border-right: 1px solid var(--border); background: var(--surface-1); }
+.sidebar-resizer { position: relative; z-index: 8; width: 5px; min-height: 0; cursor: col-resize; background: var(--surface-1); border-right: 1px solid var(--border); touch-action: none; }
+.sidebar-resizer::after { content: ""; position: absolute; inset: 0 1px; background: transparent; }
+.sidebar-resizer:hover::after, .sidebar-resizer.dragging::after, .sidebar-resizer:focus-visible::after { background: var(--accent); }
 .sidebar-heading { position: relative; display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 10px; border-bottom: 1px solid var(--border); }
 .project-add { width: 24px; height: 24px; flex: none; padding: 0; color: var(--muted); border: 0; border-radius: 3px; background: transparent; font-size: 17px; line-height: 1; }
 .project-add:hover { color: var(--text); background: var(--surface-2); }
@@ -6,38 +9,51 @@
 .repository-menu summary { height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 7px; overflow: hidden; color: var(--text); border-radius: 3px; cursor: pointer; list-style: none; }
 .repository-menu summary::-webkit-details-marker { display: none; }
 .repository-menu summary:hover, .repository-menu[open] summary { background: var(--surface-2); }
-.repository-menu summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.repository-summary-copy { min-width: 0; display: flex; align-items: baseline; gap: 7px; overflow: hidden; white-space: nowrap; }
+.repository-summary-copy strong { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.repository-summary-copy small { flex: none; color: var(--faint); font-size: calc(var(--font-size) - 3px); font-weight: 400; }
 .repository-menu[open] summary .icon { transform: rotate(180deg); }
 .repository-popover { position: absolute; z-index: 30; top: 36px; left: 10px; right: 10px; padding: 5px; border: 1px solid var(--border-strong); background: var(--surface-2); }
 .repository-add { width: 100%; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 7px; text-align: left; color: var(--muted); border: 0; background: transparent; }
 .repository-add:hover { color: var(--text); background: var(--surface-3); }
-.repository-list-label { padding: 7px 7px 4px; color: var(--faint); font-size: 9px; text-transform: uppercase; letter-spacing: .08em; }
+.repository-list-label { padding: 7px 7px 4px; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.repository-empty { padding: 9px 7px 10px; color: var(--faint); font-size: calc(var(--font-size) - 2px); }
 .repository-row { display: grid; grid-template-columns: minmax(0, 1fr) 26px; border-left: 2px solid transparent; }
 .repository-row.active { border-left-color: var(--accent); background: var(--surface-3); }
 .repository-select { min-width: 0; display: grid; gap: 2px; padding: 6px 7px; text-align: left; border: 0; background: transparent; }
 .repository-select span, .repository-select small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.repository-select small { color: var(--faint); font-size: 9px; }
+.repository-select small { color: var(--faint); font-size: 11px; }
 .repository-remove { color: var(--faint); border: 0; background: transparent; }
 .repository-remove:hover { color: var(--deletion); background: var(--deletion-bg); }
 .source-summary { padding: 10px 12px 8px; border-bottom: 1px solid var(--border); }
-.source-strip strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; }
-.source-strip p { margin: 3px 0 7px; overflow: hidden; color: var(--muted); font-size: 10px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.source-strip strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size); font-weight: 600; }
+.source-strip > p { margin: 4px 0 8px; overflow: hidden; color: var(--muted); font-size: calc(var(--font-size) - 2px); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.commit-message { min-width: 0; margin: 5px 0 9px; }
+.commit-subject { margin: 0; color: var(--text); font-size: calc(var(--font-size) - 1px); font-weight: 560; line-height: 1.42; overflow-wrap: anywhere; }
+.commit-meta { display: block; margin-top: 4px; color: var(--faint); font-size: calc(var(--font-size) - 3px); line-height: 1.4; overflow-wrap: anywhere; }
+.commit-body { margin-top: 7px; color: var(--muted); font-size: calc(var(--font-size) - 2px); }
+.commit-body summary { width: max-content; color: var(--faint); cursor: pointer; user-select: none; }
+.commit-body summary:hover { color: var(--text); }
+.commit-body p { max-height: 180px; margin: 7px 0 0; padding: 7px 8px; overflow: auto; color: var(--muted); background: var(--surface-2); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .source-stats, .file-stats { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
-.source-stats { color: var(--muted); font-size: 10px; }
+.source-stats { color: var(--muted); font-size: calc(var(--font-size) - 2px); }
 .commit-picker { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 5px; margin-top: 9px; }
-.commit-copy { height: 27px; padding: 0 5px; overflow: hidden; color: var(--accent); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font: 9px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.step-picker { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 5px; margin-top: 9px; }
+.step-picker > span { color: var(--faint); font: 10px var(--mono); letter-spacing: .08em; }
+.commit-copy { height: 29px; padding: 0 5px; overflow: hidden; color: var(--accent); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font: 10px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .commit-copy:hover { color: var(--text); border-color: var(--border-strong); }
-.commit-picker select { min-width: 0; height: 27px; padding: 0 6px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font-size: 10px; text-transform: none; letter-spacing: 0; }
-.repository-error { margin-top: 8px; padding: 6px 7px; color: var(--deletion); border-left: 2px solid var(--deletion); background: var(--deletion-bg); font-size: 10px; line-height: 1.35; }
+.commit-picker select { min-width: 0; height: 29px; padding: 0 6px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font-size: calc(var(--font-size) - 2px); text-transform: none; letter-spacing: 0; }
+.step-picker select { min-width: 0; height: 29px; padding: 0 7px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font-size: calc(var(--font-size) - 2px); }
+.repository-error { margin-top: 8px; padding: 7px 8px; color: var(--deletion); border-left: 2px solid var(--deletion); background: var(--deletion-bg); font-size: 11px; line-height: 1.4; }
 .file-list { min-height: 0; overflow: auto; padding: 4px 5px; }
-.file-item { width: 100%; height: 36px; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 0 7px 0 6px; text-align: left; color: var(--muted); border: 0; border-left: 2px solid transparent; background: transparent; }
+.file-item { width: 100%; height: 40px; display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 8px 0 7px; text-align: left; color: var(--muted); border: 0; border-left: 2px solid transparent; background: transparent; }
 .file-item:hover { color: var(--text); background: var(--surface-2); }
 .file-item.active { color: var(--text); border-left-color: var(--accent); background: var(--surface-3); }
 .review-dot { width: 11px; height: 11px; display: grid; place-items: center; border: 1px solid var(--faint); border-radius: 50%; color: var(--addition); font-size: 7px; }
 .review-dot.viewed { border-color: var(--addition); }
-.file-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
-.file-stats { color: var(--faint); font: 9px var(--mono); opacity: 0; }
+.file-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size); }
+.file-stats { color: var(--faint); font: 10px var(--mono); opacity: 0; }
 .file-item:hover .file-stats, .file-item.active .file-stats { opacity: 1; }
-.review-progress { padding: 9px 12px 10px; color: var(--faint); border-top: 1px solid var(--border); font-size: 9px; }
+.review-progress { padding: 10px 12px 11px; color: var(--faint); border-top: 1px solid var(--border); font-size: 11px; }
 .progress-track { height: 2px; margin-top: 7px; overflow: hidden; background: var(--border); }
 .progress-track span { display: block; height: 100%; background: var(--accent); }

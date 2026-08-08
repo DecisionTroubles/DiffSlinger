@@ -10,7 +10,7 @@ pub fn recent_commits(repository: &Path, limit: u16) -> Result<Vec<CommitSummary
             "log",
             &format!("--max-count={}", limit.clamp(1, 200)),
             "--date=short",
-            "--pretty=format:%H%x1f%h%x1f%s%x1f%an%x1f%ad%x1e",
+            "--pretty=format:%H%x1f%h%x1f%s%x1f%b%x1f%an%x1f%ad%x1e",
         ])
         .current_dir(repository)
         .output()?;
@@ -42,12 +42,13 @@ fn parse_commits(output: &str) -> Vec<CommitSummary> {
         .split('\x1e')
         .filter_map(|record| {
             let fields: Vec<_> = record.trim().split('\x1f').collect();
-            (fields.len() == 5).then(|| CommitSummary {
+            (fields.len() == 6).then(|| CommitSummary {
                 hash: fields[0].to_owned(),
                 short_hash: fields[1].to_owned(),
                 subject: fields[2].to_owned(),
-                author: fields[3].to_owned(),
-                authored_date: fields[4].to_owned(),
+                body: fields[3].trim().to_owned(),
+                author: fields[4].to_owned(),
+                authored_date: fields[5].to_owned(),
             })
         })
         .collect()
@@ -59,8 +60,11 @@ mod tests {
 
     #[test]
     fn parses_commit_records() {
-        let commits = parse_commits("abc\x1fabc1234\x1fFix UI\x1fSanzhar\x1f2026-08-06\x1e");
+        let commits = parse_commits(
+            "abc\x1fabc1234\x1fFix UI\x1fExplain why.\n\nMore detail.\x1fSanzhar\x1f2026-08-06\x1e",
+        );
         assert_eq!(commits.len(), 1);
         assert_eq!(commits[0].subject, "Fix UI");
+        assert_eq!(commits[0].body, "Explain why.\n\nMore detail.");
     }
 }

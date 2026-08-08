@@ -26,6 +26,7 @@ export const SettingsPage: Component = () => {
       <SettingSection title="Diff" description="Choose default layout and reading behavior.">
         <label class="setting-row"><span>Default layout</span><select value={settingsStore.settings().defaultDiffMode} onChange={(event) => update("defaultDiffMode", event.currentTarget.value as "unified" | "split")}><option value="unified">Unified</option><option value="split">Split</option></select></label>
         <label class="setting-row"><span>Context lines</span><input type="number" min="0" max="20" value={settingsStore.settings().contextLines} onChange={(event) => update("contextLines", Number(event.currentTarget.value))} /></label>
+        <label class="setting-row"><span>Font size</span><input type="number" min="12" max="20" value={settingsStore.settings().fontSize} onInput={(event) => update("fontSize", Math.min(20, Math.max(12, Number(event.currentTarget.value) || 14)))} /></label>
       </SettingSection>
 
       <SettingSection title="Neovim" description="Connect to an existing RPC server. Start Neovim with --listen and this address.">

@@ -10,15 +10,24 @@ import { reviewStore } from "../features/review/reviewStore";
 import { repositoryHistoryStore } from "../features/repositories/repositoryHistoryStore";
 import { openRepository } from "../features/review/repositoryController";
 import { ProviderSetup } from "../components/settings/ProviderSetup";
+import { trackRepository } from "../features/review/liveReviewController";
 
 export const App: Component = () => {
   createEffect(() => reviewStore.setDiffMode(settingsStore.settings().defaultDiffMode));
+  createEffect(() => {
+    const repositoryPath = reviewStore.repositoryPath();
+    if (repositoryPath) {
+      void trackRepository(repositoryPath).catch((error) => {
+        reviewStore.setError(error instanceof Error ? error.message : String(error));
+      });
+    }
+  });
   onMount(() => {
     const recent = repositoryHistoryStore.repositories()[0];
     if (recent && "__TAURI_INTERNALS__" in window) void openRepository(recent.path);
   });
   return (
-    <HashRouter root={(props) => <div class="app-shell"><GlobalShortcuts /><AppHeader />{props.children}<Show when={settingsStore.settings().aiProvider === null}><ProviderSetup /></Show></div>}>
+    <HashRouter root={(props) => <div class="app-shell" style={{ "--font-size": `${settingsStore.settings().fontSize}px` }}><GlobalShortcuts /><AppHeader />{props.children}<Show when={settingsStore.settings().aiProvider === null}><ProviderSetup /></Show></div>}>
       <Route path="/" component={ReviewPage} />
       <Route path="/settings" component={SettingsPage} />
     </HashRouter>

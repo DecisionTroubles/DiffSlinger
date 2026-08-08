@@ -15,6 +15,7 @@ The UI never shells out. Rust never owns visual state.
 source selected
   -> recent repository store restores last successful path
   -> source controller resolves working tree, commit, or adapter state
+  -> native watcher subscribes to recursive repository changes
   -> Rust returns file names and stats
   -> UI paints navigation
   -> selected file requests its diff
@@ -23,6 +24,17 @@ source selected
   -> Shiki worker lazily loads one grammar and applies line tokens
   -> adjacent files prefetch during idle time
 ```
+
+Working-tree updates and inferred steps use separate debounce windows:
+
+```text
+filesystem event
+  -> 120 ms refresh debounce preserves selected/viewed file state
+  -> 1.8 s quiet-window debounce captures an isolated Git checkpoint
+  -> checkpoint diff becomes Step N without changing the real index or worktree
+```
+
+Checkpoint commits are session-local Git objects held by hash. They provide provider-neutral edit-burst steps. Exact AI turn provenance requires a provider adapter that owns or observes the provider session.
 
 AI explanation is a separate flow:
 
@@ -63,3 +75,4 @@ Provider latency or failure cannot block reviewing.
 - Neovim handoff is RPC-only: a hidden helper connects to a configured existing server.
 - Codex explanation uses a hidden non-interactive process with an argument-safe command boundary; Windows command shims are handled inside Rust.
 - Every shipped child process uses one Windows-safe command factory with `CREATE_NO_WINDOW`, including Git status, history, diff, and content queries.
+- Checkpoint capture uses a temporary Git index, so step snapshots include tracked and untracked files while preserving the user's index.
