@@ -2,6 +2,8 @@
 
 Fast local review surface for agent steps, commits, pull requests, and working-tree changes.
 
+![DiffSlinger reviewing a commit](assets/diffslinger-review.png)
+
 ## Run
 
 ```powershell
@@ -25,4 +27,3 @@ pnpm cargo:test
 ```
 
 Architecture and contributor rules live in [`docs/`](docs/README.md).
-
