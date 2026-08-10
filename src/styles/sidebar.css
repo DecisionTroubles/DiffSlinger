@@ -37,12 +37,17 @@
 .commit-body p { max-height: 180px; margin: 7px 0 0; padding: 7px 8px; overflow: auto; color: var(--muted); background: var(--surface-2); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .source-stats, .file-stats { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
 .source-stats { color: var(--muted); font-size: calc(var(--font-size) - 2px); }
-.commit-picker { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 5px; margin-top: 9px; }
+.commit-picker { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: stretch; margin-top: 9px; overflow: hidden; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); }
 .step-picker { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 5px; margin-top: 9px; }
 .step-picker > span { color: var(--faint); font: 10px var(--mono); letter-spacing: .08em; }
-.commit-copy { height: 29px; padding: 0 5px; overflow: hidden; color: var(--accent); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font: 10px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-.commit-copy:hover { color: var(--text); border-color: var(--border-strong); }
-.commit-picker select { min-width: 0; height: 29px; padding: 0 6px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font-size: calc(var(--font-size) - 2px); text-transform: none; letter-spacing: 0; }
+.commit-copy { min-height: 44px; padding: 0 8px; overflow: hidden; color: var(--accent); border: 0; border-right: 1px solid var(--border); background: transparent; font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.commit-copy:hover { color: var(--text); background: var(--surface-3); }
+.commit-history-trigger { min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 2px; padding: 5px 10px; color: var(--muted); text-align: left; border: 0; background: transparent; }
+.commit-history-trigger:hover { color: var(--text); background: var(--surface-3); }
+.commit-copy:focus-visible, .commit-history-trigger:focus-visible { position: relative; z-index: 1; outline: 1px solid var(--accent); outline-offset: -1px; }
+.commit-history-trigger span, .commit-history-trigger small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commit-history-trigger span { font-size: calc(var(--font-size) - 1px); }
+.commit-history-trigger small { color: var(--faint); font-size: calc(var(--font-size) - 3px); }
 .step-picker select { min-width: 0; height: 29px; padding: 0 7px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); font-size: calc(var(--font-size) - 2px); }
 .repository-error { margin-top: 8px; padding: 7px 8px; color: var(--deletion); border-left: 2px solid var(--deletion); background: var(--deletion-bg); font-size: 11px; line-height: 1.4; }
 .file-list { min-height: 0; overflow: auto; padding: 4px 5px; }

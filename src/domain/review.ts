@@ -27,6 +27,25 @@ export interface CommitSummary {
   body: string;
   author: string;
   authoredDate: string;
+  refs: string[];
+}
+
+export interface BranchSummary {
+  name: string;
+  commitHash: string;
+  subject: string;
+  isCurrent: boolean;
+}
+
+export interface GitWorkspaceSummary {
+  currentBranch: string;
+  headHash: string;
+  upstream: string | null;
+  upstreamHeadHash: string | null;
+  ahead: number;
+  behind: number;
+  localBranches: BranchSummary[];
+  remoteBranches: BranchSummary[];
 }
 
 export interface StepSummary {

@@ -8,6 +8,7 @@ import type { HotkeySettings } from "../domain/settings";
 const hotkeyLabels: Record<keyof HotkeySettings, string> = {
   toggleSidebar: "Toggle changes sidebar",
   togglePockets: "Toggle file threads",
+  openCommitHistory: "Open Git history",
   explainSelection: "Explain file or selected lines",
   markViewed: "Mark file viewed",
   nextFile: "Next file",

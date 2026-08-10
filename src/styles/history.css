@@ -1,0 +1,44 @@
+.history-workspace { display: grid; grid-template: 58px minmax(0, 1fr) / 280px minmax(0, 1fr); }
+.history-header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 18px; border-bottom: 1px solid var(--border); }
+.history-header > div { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.history-header span, .head-status > span, .tracking-status > span { color: var(--accent); font: 9px var(--mono); letter-spacing: .09em; }
+.history-header h1 { margin: 0; font-size: 17px; font-weight: 620; }
+.history-branches { min-height: 0; overflow: auto; border-right: 1px solid var(--border); background: var(--surface-1); }
+.head-status { display: grid; gap: 4px; padding: 16px; border-bottom: 1px solid var(--border); }
+.head-status strong { overflow-wrap: anywhere; }
+.head-status code, .tracking-status code, .branch-group code { color: var(--faint); font: 10px var(--mono); }
+.tracking-status { display: grid; gap: 4px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.tracking-status p { margin: 2px 0 0; color: var(--muted); font-size: calc(var(--font-size) - 2px); line-height: 1.4; }
+.branch-group { padding: 10px 7px; border-bottom: 1px solid var(--border); }
+.branch-group h2 { margin: 0; padding: 4px 7px 7px; color: var(--faint); font: 10px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.branch-group button, .remote-branch { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 7px; color: var(--muted); text-align: left; border: 0; border-left: 2px solid transparent; background: transparent; }
+.branch-group button:hover { color: var(--text); background: var(--surface-2); }
+.branch-group button.active { color: var(--text); border-left-color: var(--accent); background: var(--surface-2); }
+.branch-group button:disabled { cursor: default; opacity: .6; }
+.branch-group button > span, .remote-branch > span { min-width: 0; display: grid; gap: 3px; }
+.branch-group strong, .branch-group small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch-group strong { font-size: calc(var(--font-size) - 1px); font-weight: 560; }
+.branch-group small { color: var(--faint); font-size: calc(var(--font-size) - 3px); }
+.history-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: 52px minmax(0, 1fr); background: var(--bg); }
+.history-tools { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
+.history-tools input { min-width: 0; flex: 1; height: 34px; padding: 0 10px; background: var(--surface-1); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.history-tools > span { flex: none; color: var(--faint); font-size: calc(var(--font-size) - 2px); }
+.commit-timeline { min-height: 0; overflow: auto; padding: 8px 14px 24px; }
+.commit-row { width: 100%; min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 10px 11px 0; color: var(--muted); text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; }
+.commit-row:hover { color: var(--text); background: var(--surface-1); }
+.commit-row.active { color: var(--text); background: var(--surface-2); }
+.commit-graph { position: relative; align-self: stretch; display: grid; place-items: start center; }
+.commit-graph::before { content: ""; position: absolute; top: -11px; bottom: -12px; width: 1px; background: var(--border-strong); }
+.commit-graph i { position: relative; z-index: 1; width: 7px; height: 7px; margin-top: 5px; border: 2px solid var(--accent); border-radius: 50%; background: var(--bg); }
+.commit-row.active .commit-graph i { background: var(--accent); }
+.commit-copy-main { min-width: 0; display: grid; gap: 4px; }
+.commit-copy-main > strong { overflow-wrap: anywhere; font-size: var(--font-size); font-weight: 570; line-height: 1.35; }
+.commit-copy-main > small { color: var(--faint); font-size: calc(var(--font-size) - 3px); }
+.commit-row > code { color: var(--faint); font: 10px var(--mono); }
+.commit-refs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.commit-refs em { padding: 2px 5px; color: #b8c0ff; border: 1px solid #3b456f; border-radius: 3px; font: 9px var(--mono); font-style: normal; }
+.history-empty { height: 100%; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 20px; color: var(--muted); text-align: center; }
+.history-empty span { color: var(--faint); }
+@media (max-width: 820px) {
+  .history-workspace { grid-template-columns: 220px minmax(0, 1fr); }
+}

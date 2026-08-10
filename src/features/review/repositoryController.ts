@@ -1,7 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import type { CommitSummary, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
 import { parseUnifiedDiff } from "../../lib/parseUnifiedDiff";
-import { inspectRepository, listCommits, loadFileDiff } from "../../services/repository";
+import { getGitWorkspace, inspectRepository, listCommits, loadFileDiff, switchRepositoryBranch } from "../../services/repository";
 import { repositoryHistoryStore } from "../repositories/repositoryHistoryStore";
 import { settingsStore } from "../settings/settingsStore";
 import { syntaxStore } from "../syntax/syntaxStore";
@@ -52,6 +52,15 @@ export async function selectCommit(hash: string): Promise<void> {
   if (!repositoryPath || !commit) return;
   reviewStore.setSelectedCommitHash(hash);
   await loadSource(repositoryPath, "commit", commit);
+}
+
+export async function openCommitHistory(): Promise<void> {
+  const repositoryPath = reviewStore.repositoryPath();
+  if (!repositoryPath) return;
+  if (reviewStore.sourceKind() !== "commit" || reviewStore.commits.length === 0) {
+    await selectReviewSource("commit");
+  }
+  if (!reviewStore.error() && reviewStore.commits.length > 0) reviewStore.setHistoryOpen(true);
 }
 
 export async function selectStep(id: string): Promise<void> {
@@ -106,9 +115,10 @@ async function loadCommitHistory(repositoryPath: string) {
   reviewStore.setLoading(true);
   reviewStore.setError(null);
   try {
-    const commits = await listCommits(repositoryPath);
+    const [commits, workspace] = await Promise.all([listCommits(repositoryPath), getGitWorkspace(repositoryPath)]);
     if (generation !== loadGeneration) return;
     reviewStore.setCommits(commits);
+    reviewStore.setGitWorkspace(workspace);
     const selected = commits.find((item) => item.hash === reviewStore.selectedCommitHash()) ?? commits[0];
     if (!selected) {
       reviewStore.clearReview(emptyCommitSource(repositoryName(repositoryPath)), repositoryPath);
@@ -120,6 +130,23 @@ async function loadCommitHistory(repositoryPath: string) {
     if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
   } finally {
     if (generation === loadGeneration) reviewStore.setLoading(false);
+  }
+}
+
+export async function switchBranch(branch: string): Promise<void> {
+  const repositoryPath = reviewStore.repositoryPath();
+  if (!repositoryPath || branch === reviewStore.gitWorkspace()?.currentBranch) return;
+  reviewStore.setLoading(true);
+  reviewStore.setError(null);
+  try {
+    const workspace = await switchRepositoryBranch(repositoryPath, branch);
+    reviewStore.setGitWorkspace(workspace);
+    reviewStore.setSelectedCommitHash("");
+    await loadCommitHistory(repositoryPath);
+  } catch (error) {
+    reviewStore.setError(errorMessage(error));
+  } finally {
+    reviewStore.setLoading(false);
   }
 }
 

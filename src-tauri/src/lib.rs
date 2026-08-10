@@ -14,6 +14,8 @@ pub fn run() {
             commands::repository::inspect_repository,
             commands::repository::load_file_diff,
             commands::repository::list_commits,
+            commands::repository::get_git_workspace,
+            commands::repository::switch_repository_branch,
             commands::tracking::watch_repository,
             commands::tracking::start_repository_tracking,
             commands::tracking::capture_repository_step,

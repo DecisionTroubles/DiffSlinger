@@ -1,30 +1,21 @@
 import type { Component } from "solid-js";
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { askPocket } from "../../features/pockets/explanationController";
 import { IconButton } from "../common/IconButton";
 import { MarkdownContent } from "./MarkdownContent";
+import { WorkspaceOverlay } from "../common/WorkspaceOverlay";
 
 type WorkspaceTab = "conversation" | "context";
 
 export const AIWorkspace: Component = () => {
   const [tab, setTab] = createSignal<WorkspaceTab>("conversation");
 
-  onMount(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") pocketStore.setWorkspaceOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    onCleanup(() => window.removeEventListener("keydown", closeOnEscape));
-  });
-
   return (
-    <div class="ai-overlay" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) pocketStore.setWorkspaceOpen(false);
-    }}>
+    <WorkspaceOverlay label="AI review workspace" class="ai-workspace" onClose={() => pocketStore.setWorkspaceOpen(false)}>
       <Show when={pocketStore.activePocket()}>
         {(pocket) => (
-          <section class="ai-workspace" role="dialog" aria-modal="true" aria-label="AI review workspace">
+          <>
             <header class="ai-workspace-header">
               <div class="ai-breadcrumb">
                 <span>{pocket().sourceLabel ?? pocket().sourceId}</span>
@@ -77,9 +68,9 @@ export const AIWorkspace: Component = () => {
               <input name="message" placeholder="Ask about this diff…" aria-label="Ask follow-up about this diff" autofocus />
               <button type="submit">Send</button>
             </form>
-          </section>
+          </>
         )}
       </Show>
-    </div>
+    </WorkspaceOverlay>
   );
 };

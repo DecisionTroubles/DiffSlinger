@@ -5,6 +5,7 @@ export type AiProvider = "codex" | "none" | null;
 export interface HotkeySettings {
   toggleSidebar: string;
   togglePockets: string;
+  openCommitHistory: string;
   explainSelection: string;
   markViewed: string;
   nextFile: string;
@@ -37,6 +38,7 @@ export const defaultSettings: AppSettings = {
   hotkeys: {
     toggleSidebar: "Mod+B",
     togglePockets: "Mod+Shift+P",
+    openCommitHistory: "Shift+C",
     explainSelection: "E",
     markViewed: "V",
     nextFile: "J",

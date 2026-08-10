@@ -1,5 +1,6 @@
 use crate::domain::repository::{
-    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, RepositoryRequest,
+    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, GitWorkspaceSummary,
+    RepositoryRequest,
 };
 use crate::error::AppError;
 use crate::services::git::GitService;
@@ -26,6 +27,27 @@ pub async fn load_file_diff(request: FileDiffRequest) -> Result<FileDiffPayload,
 pub async fn list_commits(repository_path: String) -> Result<Vec<CommitSummary>, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
         GitService::new(repository_path)?.recent_commits(100)
+    })
+    .await
+    .map_err(|error| AppError::Git(error.to_string()))?
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn get_git_workspace(repository_path: String) -> Result<GitWorkspaceSummary, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        GitService::new(repository_path)?.workspace_summary()
+    })
+    .await
+    .map_err(|error| AppError::Git(error.to_string()))?
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn switch_repository_branch(
+    repository_path: String,
+    branch: String,
+) -> Result<GitWorkspaceSummary, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        GitService::new(repository_path)?.switch_branch(&branch)
     })
     .await
     .map_err(|error| AppError::Git(error.to_string()))?

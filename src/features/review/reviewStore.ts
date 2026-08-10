@@ -1,6 +1,6 @@
 import { batch, createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { ChangedFile, CommitSummary, DiffMode, DiffRow, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
+import type { ChangedFile, CommitSummary, DiffMode, DiffRow, GitWorkspaceSummary, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
 import { emptySource } from "../../domain/reviewSources";
 
 const [sourceKind, setSourceKind] = createSignal<SourceKind>(emptySource.kind);
@@ -13,6 +13,8 @@ const [error, setError] = createSignal<string | null>(null);
 const [viewedFiles, setViewedFiles] = createSignal(new Set<string>());
 const [selectedCommitHash, setSelectedCommitHash] = createSignal("");
 const [selectedStepId, setSelectedStepId] = createSignal("");
+const [historyOpen, setHistoryOpen] = createSignal(false);
+const [gitWorkspace, setGitWorkspace] = createSignal<GitWorkspaceSummary | null>(null);
 const [source, setSource] = createStore<ReviewSource>(emptySource);
 const [files, setFiles] = createStore<ChangedFile[]>([]);
 const [rows, setRows] = createStore<DiffRow[]>([]);
@@ -90,6 +92,10 @@ export const reviewStore = {
   setCommits: (nextCommits: CommitSummary[]) => setCommits(reconcile(nextCommits)),
   selectedCommitHash,
   setSelectedCommitHash,
+  historyOpen,
+  setHistoryOpen,
+  gitWorkspace,
+  setGitWorkspace,
   steps,
   setSteps: (nextSteps: StepSummary[]) => setSteps(reconcile(nextSteps)),
   addStep: (step: StepSummary) => setSteps(steps.length, step),

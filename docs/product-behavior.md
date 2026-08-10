@@ -10,7 +10,8 @@
 - Project switcher shows saved-project count before opening, then lists up to 12 recent repositories with paths, current-project state, removal controls, and an explicit empty state.
 - Diff switches between unified and split views.
 - Neovim action is an icon button with accessible label and a configurable executable. Arguments are passed directly; no shell command string is evaluated.
-- Files and hunks support viewed state and keyboard navigation.
+- Files and hunks support viewed state and keyboard navigation; `J`/`K` keep the selected file visible while moving.
+- `Shift+C` opens searchable Git history from any source in an open repository.
 - Working-tree files refresh automatically while the repository changes without resetting current selection or reviewed state.
 - Steps capture stable edit bursts after a short quiet window and expose each batch as a selectable diff.
 - Changes sidebar width is pointer-draggable, keyboard-adjustable, double-click resettable, and persisted locally.

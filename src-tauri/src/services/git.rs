@@ -2,11 +2,14 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use crate::domain::repository::{
-    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, RepositoryRequest, SourceKind,
+    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, GitWorkspaceSummary,
+    RepositoryRequest, SourceKind,
 };
 use crate::error::AppError;
 use crate::services::git_content::{content_at, worktree_content};
-use crate::services::git_history::{commit_parent_or_empty, recent_commits};
+use crate::services::git_history::{
+    commit_parent_or_empty, recent_commits, switch_branch, workspace_summary,
+};
 use crate::services::hidden_process::hidden_command;
 use crate::services::untracked::{build_untracked_diff, describe_untracked_file};
 
@@ -52,6 +55,14 @@ impl GitService {
 
     pub fn recent_commits(&self, limit: u16) -> Result<Vec<CommitSummary>, AppError> {
         recent_commits(&self.repository, limit)
+    }
+
+    pub fn workspace_summary(&self) -> Result<GitWorkspaceSummary, AppError> {
+        workspace_summary(&self.repository)
+    }
+
+    pub fn switch_branch(&self, branch: &str) -> Result<GitWorkspaceSummary, AppError> {
+        switch_branch(&self.repository, branch)
     }
 
     pub fn file_diff(&self, request: &FileDiffRequest) -> Result<String, AppError> {

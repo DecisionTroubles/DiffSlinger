@@ -46,6 +46,29 @@ pub struct CommitSummary {
     pub body: String,
     pub author: String,
     pub authored_date: String,
+    pub refs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchSummary {
+    pub name: String,
+    pub commit_hash: String,
+    pub subject: String,
+    pub is_current: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GitWorkspaceSummary {
+    pub current_branch: String,
+    pub head_hash: String,
+    pub upstream: Option<String>,
+    pub upstream_head_hash: Option<String>,
+    pub ahead: u64,
+    pub behind: u64,
+    pub local_branches: Vec<BranchSummary>,
+    pub remote_branches: Vec<BranchSummary>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

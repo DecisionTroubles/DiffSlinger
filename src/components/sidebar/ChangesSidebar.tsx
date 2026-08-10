@@ -1,6 +1,6 @@
 import type { Component } from "solid-js";
-import { createSignal, For, Show } from "solid-js";
-import { chooseRepository, selectCommit, selectReviewFile, selectStep } from "../../features/review/repositoryController";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { chooseRepository, openCommitHistory, selectReviewFile, selectStep } from "../../features/review/repositoryController";
 import { reviewStore } from "../../features/review/reviewStore";
 import { RepositoryMenu } from "./RepositoryMenu";
 import { copyText } from "../../lib/clipboard";
@@ -10,6 +10,23 @@ export const ChangesSidebar: Component = () => {
   const reviewedCount = () => reviewStore.viewedFiles().size;
   const selectedCommit = () => reviewStore.commits.find((commit) => commit.hash === reviewStore.selectedCommitHash());
   const newestSteps = () => [...reviewStore.steps].reverse();
+  const fileButtons = new Map<string, HTMLButtonElement>();
+  let scrollFrame: number | undefined;
+
+  createEffect(() => {
+    const fileId = reviewStore.selectedFileId();
+    if (!fileId) return;
+    if (scrollFrame !== undefined) window.cancelAnimationFrame(scrollFrame);
+    scrollFrame = window.requestAnimationFrame(() => {
+      fileButtons.get(fileId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      scrollFrame = undefined;
+    });
+  });
+
+  onCleanup(() => {
+    if (scrollFrame !== undefined) window.cancelAnimationFrame(scrollFrame);
+    fileButtons.clear();
+  });
 
   async function copyCommit() {
     const commit = selectedCommit();
@@ -57,13 +74,12 @@ export const ChangesSidebar: Component = () => {
           </div>
         </section>
         <Show when={reviewStore.sourceKind() === "commit" && reviewStore.commits.length > 0}>
-          <div class="commit-picker">
+          <div class="commit-picker" role="group" aria-label="Commit actions">
             <button type="button" class="commit-copy" title="Copy full commit hash" onClick={() => void copyCommit()}>{copiedCommit() ? "Copied" : selectedCommit()?.hash.slice(0, 7)}</button>
-            <select value={reviewStore.selectedCommitHash()} onChange={(event) => void selectCommit(event.currentTarget.value)}>
-              <For each={reviewStore.commits}>
-                {(commit) => <option value={commit.hash}>{commit.hash.slice(0, 7)} · {commit.subject}</option>}
-              </For>
-            </select>
+            <button type="button" class="commit-history-trigger" title="Open Git history (Shift+C)" onClick={() => void openCommitHistory()}>
+              <span>Browse history</span>
+              <small>{reviewStore.gitWorkspace()?.currentBranch || "Detached HEAD"} · {reviewStore.commits.length} commits</small>
+            </button>
           </div>
         </Show>
         <Show when={reviewStore.sourceKind() === "agent-step" && reviewStore.steps.length > 0}>
@@ -83,6 +99,7 @@ export const ChangesSidebar: Component = () => {
         <For each={reviewStore.files}>
           {(file) => (
             <button
+              ref={(element) => fileButtons.set(file.id, element)}
               type="button"
               class="file-item"
               classList={{ active: reviewStore.selectedFileId() === file.id }}

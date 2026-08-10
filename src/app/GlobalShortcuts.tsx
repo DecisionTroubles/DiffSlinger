@@ -4,7 +4,7 @@ import { eventMatchesHotkey } from "../lib/hotkeys";
 import { reviewStore } from "../features/review/reviewStore";
 import { pocketStore } from "../features/pockets/pocketStore";
 import { settingsStore } from "../features/settings/settingsStore";
-import { chooseRepository, moveReviewFile, selectReviewSource } from "../features/review/repositoryController";
+import { chooseRepository, moveReviewFile, openCommitHistory, selectReviewSource } from "../features/review/repositoryController";
 import { cycleSourceKind } from "../domain/reviewSources";
 
 export const GlobalShortcuts: Component = () => {
@@ -24,6 +24,7 @@ export const GlobalShortcuts: Component = () => {
       const hotkeys = settingsStore.settings().hotkeys;
       if (eventMatchesHotkey(event, hotkeys.toggleSidebar)) reviewStore.setSidebarOpen((open) => !open);
       else if (eventMatchesHotkey(event, hotkeys.togglePockets)) pocketStore.setPanelOpen((open) => !open);
+      else if (eventMatchesHotkey(event, hotkeys.openCommitHistory)) void openCommitHistory();
       else if (eventMatchesHotkey(event, hotkeys.explainSelection)) window.dispatchEvent(new Event("diffslinger:explain-selection"));
       else if (eventMatchesHotkey(event, hotkeys.markViewed)) reviewStore.toggleViewed();
       else if (eventMatchesHotkey(event, hotkeys.nextFile)) void moveReviewFile(1);

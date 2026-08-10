@@ -1,10 +1,11 @@
 import type { Component } from "solid-js";
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Pocket } from "../../domain/pocket";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { reviewStore } from "../../features/review/reviewStore";
 import { openRepository, selectCommit, selectReviewFile, selectReviewSource } from "../../features/review/repositoryController";
 import { IconButton } from "../common/IconButton";
+import { WorkspaceOverlay } from "../common/WorkspaceOverlay";
 
 export const ThreadExplorer: Component = () => {
   const [query, setQuery] = createSignal("");
@@ -22,14 +23,6 @@ export const ThreadExplorer: Component = () => {
       grouped.set(filePath, [...(grouped.get(filePath) ?? []), pocket]);
     }
     return Array.from(grouped);
-  });
-
-  onMount(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") pocketStore.setExplorerOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    onCleanup(() => window.removeEventListener("keydown", closeOnEscape));
   });
 
   async function openThread(pocket: Pocket) {
@@ -55,10 +48,7 @@ export const ThreadExplorer: Component = () => {
   }
 
   return (
-    <div class="ai-overlay" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) pocketStore.setExplorerOpen(false);
-    }}>
-      <section class="thread-explorer" role="dialog" aria-modal="true" aria-label="All review threads">
+    <WorkspaceOverlay label="All review threads" class="thread-explorer" onClose={() => pocketStore.setExplorerOpen(false)}>
         <header class="thread-explorer-header">
           <div><span>REVIEW MEMORY</span><h1>All threads</h1></div>
           <IconButton icon="close" label="Close thread explorer" onClick={() => pocketStore.setExplorerOpen(false)} />
@@ -90,7 +80,6 @@ export const ThreadExplorer: Component = () => {
             </For>
           </Show>
         </div>
-      </section>
-    </div>
+    </WorkspaceOverlay>
   );
 };

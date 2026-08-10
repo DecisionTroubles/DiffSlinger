@@ -20,6 +20,7 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
     fs::write(root.join("tracked.txt"), "before\n").expect("write tracked baseline");
     run_git(&root, &["add", "tracked.txt"]);
     run_git(&root, &["commit", "-m", "baseline"]);
+    run_git(&root, &["branch", "feature"]);
 
     fs::write(root.join("tracked.txt"), "after\n").expect("modify tracked file");
     fs::write(root.join("new.txt"), "new\nfile\n").expect("write untracked file");
@@ -32,6 +33,13 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
         context_lines: Some(3),
     };
     let service = GitService::new(&root).expect("create Git service");
+    let workspace = service.workspace_summary().expect("load Git workspace");
+    assert_eq!(workspace.local_branches.len(), 2);
+    assert!(workspace.upstream.is_none());
+    let switched = service
+        .switch_branch("feature")
+        .expect("switch local branch");
+    assert_eq!(switched.current_branch, "feature");
     let files = service.changed_files(&request).expect("load changed files");
 
     assert_eq!(files.len(), 2);

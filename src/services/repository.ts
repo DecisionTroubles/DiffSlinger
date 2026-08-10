@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ChangedFile, CommitSummary, SourceKind, StepSummary } from "../domain/review";
+import type { ChangedFile, CommitSummary, GitWorkspaceSummary, SourceKind, StepSummary } from "../domain/review";
 
 interface InspectRepositoryRequest {
   repositoryPath: string;
@@ -25,6 +25,14 @@ export async function loadFileDiff(request: InspectRepositoryRequest & { filePat
 
 export async function listCommits(repositoryPath: string): Promise<CommitSummary[]> {
   return invoke<CommitSummary[]>("list_commits", { repositoryPath });
+}
+
+export async function getGitWorkspace(repositoryPath: string): Promise<GitWorkspaceSummary> {
+  return invoke<GitWorkspaceSummary>("get_git_workspace", { repositoryPath });
+}
+
+export async function switchRepositoryBranch(repositoryPath: string, branch: string): Promise<GitWorkspaceSummary> {
+  return invoke<GitWorkspaceSummary>("switch_repository_branch", { repositoryPath, branch });
 }
 
 export async function watchRepository(repositoryPath: string): Promise<void> {

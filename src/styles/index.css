@@ -5,4 +5,6 @@
 @import "./diff.css";
 @import "./pockets.css";
 @import "./settings.css";
+@import "./workspace.css";
+@import "./history.css";
 @import "./provider.css";
