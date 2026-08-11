@@ -101,6 +101,7 @@ export const ChangesSidebar: Component = () => {
             <button
               ref={(element) => fileButtons.set(file.id, element)}
               type="button"
+              tabIndex={-1}
               class="file-item"
               classList={{ active: reviewStore.selectedFileId() === file.id }}
               onClick={() => void selectReviewFile(file.id)}
