@@ -3,7 +3,7 @@ import { For, Show } from "solid-js";
 import { SettingSection } from "../components/settings/SettingSection";
 import { HotkeyInput } from "../components/settings/HotkeyInput";
 import { settingsStore } from "../features/settings/settingsStore";
-import type { HotkeySettings } from "../domain/settings";
+import type { DiffHighlightMode, HotkeySettings } from "../domain/settings";
 
 const hotkeyLabels: Record<keyof HotkeySettings, string> = {
   toggleSidebar: "Toggle changes sidebar",
@@ -26,7 +26,11 @@ export const SettingsPage: Component = () => {
 
       <SettingSection title="Diff" description="Choose default layout and reading behavior.">
         <label class="setting-row"><span>Default layout</span><select value={settingsStore.settings().defaultDiffMode} onChange={(event) => update("defaultDiffMode", event.currentTarget.value as "unified" | "split")}><option value="unified">Unified</option><option value="split">Split</option></select></label>
-        <label class="setting-row"><span>Context lines</span><input type="number" min="0" max="20" value={settingsStore.settings().contextLines} onChange={(event) => update("contextLines", Number(event.currentTarget.value))} /></label>
+        <label class="setting-row"><span>Change emphasis</span><select value={settingsStore.settings().diffHighlightMode} onChange={(event) => update("diffHighlightMode", event.currentTarget.value as DiffHighlightMode)}><option value="focused">Focused text</option><option value="filled">Filled lines</option></select></label>
+        <label class="setting-row"><span>Show complete file</span><input type="checkbox" checked={settingsStore.settings().showFullFile} onChange={(event) => update("showFullFile", event.currentTarget.checked)} /></label>
+        <Show when={!settingsStore.settings().showFullFile}>
+          <label class="setting-row"><span>Context lines</span><input type="number" min="0" max="20" value={settingsStore.settings().contextLines} onChange={(event) => update("contextLines", Number(event.currentTarget.value))} /></label>
+        </Show>
         <label class="setting-row"><span>Font size</span><input type="number" min="12" max="20" value={settingsStore.settings().fontSize} onInput={(event) => update("fontSize", Math.min(20, Math.max(12, Number(event.currentTarget.value) || 14)))} /></label>
       </SettingSection>
 

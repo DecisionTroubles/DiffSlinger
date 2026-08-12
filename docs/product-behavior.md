@@ -9,6 +9,7 @@
 - Project opening is available through a direct add button and `Ctrl+O`.
 - Project switcher shows saved-project count before opening, then lists up to 12 recent repositories with paths, current-project state, removal controls, and an explicit empty state.
 - Diff switches between unified and split views.
+- Diffs show complete files by default and use character-level emphasis inside changed text while unchanged code remains neutral; the previous filled-line emphasis remains optional.
 - Neovim action is an icon button with accessible label and a configurable executable. Arguments are passed directly; no shell command string is evaluated.
 - Files and hunks support viewed state and keyboard navigation; `J`/`K` keep the selected file visible while moving.
 - `Shift+C` opens searchable Git history from any source in an open repository.

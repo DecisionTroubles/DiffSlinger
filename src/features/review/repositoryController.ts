@@ -93,6 +93,7 @@ async function loadStepData(repositoryPath: string, step: StepSummary) {
     base: step.base,
     head: step.head,
     contextLines: settingsStore.settings().contextLines,
+    fullFile: settingsStore.settings().showFullFile,
   };
   try {
     const files = await inspectRepository(request);
@@ -175,6 +176,7 @@ async function loadSourceData(repositoryPath: string, kind: "working-tree" | "co
     sourceKind: kind,
     head: commit?.hash,
     contextLines: settingsStore.settings().contextLines,
+    fullFile: settingsStore.settings().showFullFile,
   } as const;
   const files = await inspectRepository(request);
   const firstPayload = files[0]
@@ -196,6 +198,7 @@ export async function selectReviewFile(fileId: string): Promise<void> {
   if (!repositoryPath || !file) return;
 
   reviewStore.setLoading(true);
+  reviewStore.setError(null);
   try {
     const step = reviewStore.steps.find((item) => item.id === reviewStore.selectedStepId());
     const payload = await loadFileDiff({
@@ -204,9 +207,14 @@ export async function selectReviewFile(fileId: string): Promise<void> {
       base: reviewStore.sourceKind() === "agent-step" ? step?.base : undefined,
       head: reviewStore.sourceKind() === "agent-step" ? step?.head : reviewStore.selectedCommitHash() || undefined,
       contextLines: settingsStore.settings().contextLines,
+      fullFile: settingsStore.settings().showFullFile,
       filePath: file.path,
     });
     if (generation !== loadGeneration) return;
+    if (reviewStore.sourceKind() === "working-tree" && !payload.diff.trim()) {
+      await refreshWorkingTree();
+      return;
+    }
     reviewStore.setRows(parseUnifiedDiff(payload.diff));
     void syntaxStore.highlight(file.path, payload.oldContent, payload.newContent);
   } catch (error) {
@@ -225,14 +233,23 @@ export async function refreshWorkingTree(): Promise<void> {
     repositoryPath,
     sourceKind: "working-tree" as const,
     contextLines: settingsStore.settings().contextLines,
+    fullFile: settingsStore.settings().showFullFile,
   };
   try {
-    const files = await inspectRepository(request);
-    const selected = files.find((file) => file.id === reviewStore.selectedFileId()) ?? files[0];
-    const payload = selected
+    let files = await inspectRepository(request);
+    let selected = files.find((file) => file.id === reviewStore.selectedFileId()) ?? files[0];
+    let payload = selected
       ? await loadFileDiff({ ...request, filePath: selected.path })
       : { diff: "", oldContent: "", newContent: "" };
+    if (selected && !payload.diff.trim()) {
+      files = await inspectRepository(request);
+      selected = files.find((file) => file.id === reviewStore.selectedFileId()) ?? files[0];
+      payload = selected
+        ? await loadFileDiff({ ...request, filePath: selected.path })
+        : { diff: "", oldContent: "", newContent: "" };
+    }
     if (generation !== loadGeneration) return;
+    reviewStore.setError(null);
     reviewStore.refreshReview(buildSource("working-tree", repositoryPath, files), files, parseUnifiedDiff(payload.diff), repositoryPath);
     void syntaxStore.highlight(selected?.path ?? "", payload.oldContent, payload.newContent);
   } catch (error) {

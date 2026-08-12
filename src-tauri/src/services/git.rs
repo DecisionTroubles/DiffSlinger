@@ -47,7 +47,14 @@ impl GitService {
                 ])?
                 .lines()
             {
-                files.push(describe_untracked_file(&self.repository, path)?);
+                match describe_untracked_file(&self.repository, path) {
+                    Ok(file) => files.push(file),
+                    Err(AppError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+                        // The watcher may observe a file deletion between `git ls-files`
+                        // and this metadata read. The next refresh will remove the row.
+                    }
+                    Err(error) => return Err(error),
+                }
             }
         }
         Ok(files)
@@ -70,16 +77,25 @@ impl GitService {
         if matches!(request.repository.source_kind, SourceKind::WorkingTree)
             && !self.is_tracked(&request.file_path)?
         {
-            return build_untracked_diff(&self.repository, &request.file_path);
+            return match build_untracked_diff(&self.repository, &request.file_path) {
+                Err(AppError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+                    Ok(String::new())
+                }
+                result => result,
+            };
         }
         let mut args = vec![
             "diff".to_owned(),
             "--no-ext-diff".to_owned(),
             "--no-textconv".to_owned(),
-            format!(
-                "--unified={}",
-                request.repository.context_lines.unwrap_or(3).min(20)
-            ),
+            if request.repository.full_file {
+                "--unified=2147483647".to_owned()
+            } else {
+                format!(
+                    "--unified={}",
+                    request.repository.context_lines.unwrap_or(3).min(20)
+                )
+            },
         ];
         args.extend(self.diff_range(&request.repository)?);
         args.push("--".to_owned());

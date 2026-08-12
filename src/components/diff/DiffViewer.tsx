@@ -8,6 +8,7 @@ import { DiffRow } from "./DiffRow";
 import { syntaxStore } from "../../features/syntax/syntaxStore";
 import { settingsStore } from "../../features/settings/settingsStore";
 import { explainPocket } from "../../features/pockets/explanationController";
+import { buildIntralineRanges } from "../../lib/intralineDiff";
 
 interface RowSelection {
   startIndex: number;
@@ -43,6 +44,12 @@ export const DiffViewer: Component = () => {
     const value = selection();
     if (!value) return new Set<string>();
     return new Set(rows().slice(value.startIndex, value.endIndex + 1).map((row) => row.id));
+  });
+  const intralineRanges = createMemo(() => buildIntralineRanges(rows()));
+  const contentWidth = createMemo(() => {
+    const longestLine = rows().reduce((longest, row) => Math.max(longest, row.content.replace(/\t/g, "    ").length), 0);
+    const codeWidth = longestLine * settingsStore.settings().fontSize * 0.62;
+    return reviewStore.diffMode() === "split" ? Math.max(760, (codeWidth + 86) * 2) : Math.max(760, codeWidth + 142);
   });
 
   function captureSelection(): RowSelection | null {
@@ -134,8 +141,8 @@ export const DiffViewer: Component = () => {
   }
 
   return (
-    <div class="diff-viewport" ref={setScrollElement} onMouseUp={selectNativeRows}>
-      <div class="virtual-diff" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+    <div class={`diff-viewport highlight-${settingsStore.settings().diffHighlightMode}`} ref={setScrollElement} onMouseUp={selectNativeRows}>
+      <div class="virtual-diff" style={{ height: `${virtualizer.getTotalSize()}px`, "min-width": `${contentWidth()}px` }}>
         <For each={virtualizer.getVirtualItems()}>
           {(virtualRow) => {
             const row = () => rows()[virtualRow.index];
@@ -161,6 +168,7 @@ export const DiffViewer: Component = () => {
                         oldTokens={value.oldLine ? syntaxStore.oldLines()[value.oldLine - 1] : undefined}
                         newTokens={value.newLine ? syntaxStore.newLines()[value.newLine - 1] : undefined}
                         selected={selectedIds().has(value.id)}
+                        changedRanges={intralineRanges().get(value.id) ?? []}
                         onPocketClick={pocketStore.openPocket}
                       />
                     </div>

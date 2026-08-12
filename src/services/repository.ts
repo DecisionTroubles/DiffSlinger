@@ -7,6 +7,7 @@ interface InspectRepositoryRequest {
   base?: string;
   head?: string;
   contextLines?: number;
+  fullFile?: boolean;
 }
 
 export async function inspectRepository(request: InspectRepositoryRequest): Promise<ChangedFile[]> {

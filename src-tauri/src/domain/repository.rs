@@ -17,6 +17,8 @@ pub struct RepositoryRequest {
     pub base: Option<String>,
     pub head: Option<String>,
     pub context_lines: Option<u8>,
+    #[serde(default)]
+    pub full_file: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

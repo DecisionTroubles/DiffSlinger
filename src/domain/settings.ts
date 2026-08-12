@@ -1,6 +1,7 @@
 import type { DiffMode } from "./review";
 
 export type AiProvider = "codex" | "none" | null;
+export type DiffHighlightMode = "focused" | "filled";
 
 export interface HotkeySettings {
   toggleSidebar: string;
@@ -14,6 +15,8 @@ export interface HotkeySettings {
 
 export interface AppSettings {
   defaultDiffMode: DiffMode;
+  diffHighlightMode: DiffHighlightMode;
+  showFullFile: boolean;
   contextLines: number;
   fontSize: number;
   neovimCommand: string;
@@ -27,6 +30,8 @@ export interface AppSettings {
 
 export const defaultSettings: AppSettings = {
   defaultDiffMode: "unified",
+  diffHighlightMode: "focused",
+  showFullFile: true,
   contextLines: 3,
   fontSize: 14,
   neovimCommand: "nvim",
