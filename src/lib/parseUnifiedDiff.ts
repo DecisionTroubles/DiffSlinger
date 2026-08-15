@@ -8,7 +8,10 @@ export function parseUnifiedDiff(input: string): DiffRow[] {
   let newLine = 0;
   let hunkId = "hunk-0";
 
-  for (const line of input.split("\n")) {
+  const lines = input.split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if ((!line && index === lines.length - 1) || line === "\\ No newline at end of file") continue;
     const hunk = line.match(hunkPattern);
     if (hunk) {
       oldLine = Number(hunk[1]);
@@ -43,4 +46,3 @@ function createRow(
 ): DiffRow {
   return { id: `row-${index}`, kind, oldLine, newLine, content, hunkId };
 }
-

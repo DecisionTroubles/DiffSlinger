@@ -29,6 +29,14 @@ pub struct FileDiffRequest {
     pub file_path: String,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum FileStatus {
+    Added,
+    Modified,
+    Deleted,
+}
+
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangedFile {
@@ -37,6 +45,7 @@ pub struct ChangedFile {
     pub additions: u64,
     pub deletions: u64,
     pub viewed: bool,
+    pub status: FileStatus,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]

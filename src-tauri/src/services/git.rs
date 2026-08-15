@@ -1,8 +1,9 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use crate::domain::repository::{
-    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, GitWorkspaceSummary,
+    ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, FileStatus, GitWorkspaceSummary,
     RepositoryRequest, SourceKind,
 };
 use crate::error::AppError;
@@ -12,6 +13,8 @@ use crate::services::git_history::{
 };
 use crate::services::hidden_process::hidden_command;
 use crate::services::untracked::{build_untracked_diff, describe_untracked_file};
+
+const FULL_FILE_CONTEXT_LINES: u32 = 1_000_000;
 
 pub struct GitService {
     repository: PathBuf,
@@ -38,6 +41,13 @@ impl GitService {
         args.push("--".to_owned());
         let output = self.run(&args)?;
         let mut files = parse_numstat(&output);
+        let statuses = self.file_statuses(request)?;
+        for file in &mut files {
+            file.status = statuses
+                .get(&file.path)
+                .copied()
+                .unwrap_or(FileStatus::Modified);
+        }
         if matches!(request.source_kind, SourceKind::WorkingTree) {
             for path in self
                 .run(&[
@@ -58,6 +68,20 @@ impl GitService {
             }
         }
         Ok(files)
+    }
+
+    fn file_statuses(
+        &self,
+        request: &RepositoryRequest,
+    ) -> Result<HashMap<String, FileStatus>, AppError> {
+        let mut args = vec![
+            "diff".to_owned(),
+            "--name-status".to_owned(),
+            "--no-renames".to_owned(),
+        ];
+        args.extend(self.diff_range(request)?);
+        args.push("--".to_owned());
+        Ok(parse_name_status(&self.run(&args)?))
     }
 
     pub fn recent_commits(&self, limit: u16) -> Result<Vec<CommitSummary>, AppError> {
@@ -89,7 +113,7 @@ impl GitService {
             "--no-ext-diff".to_owned(),
             "--no-textconv".to_owned(),
             if request.repository.full_file {
-                "--unified=2147483647".to_owned()
+                format!("--unified={FULL_FILE_CONTEXT_LINES}")
             } else {
                 format!(
                     "--unified={}",
@@ -207,14 +231,32 @@ fn parse_numstat(output: &str) -> Vec<ChangedFile> {
                 additions,
                 deletions,
                 viewed: false,
+                status: FileStatus::Modified,
             })
+        })
+        .collect()
+}
+
+fn parse_name_status(output: &str) -> HashMap<String, FileStatus> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let (code, path) = line.split_once('\t')?;
+            let status = match code.chars().next()? {
+                'A' => FileStatus::Added,
+                'D' => FileStatus::Deleted,
+                _ => FileStatus::Modified,
+            };
+            Some((path.to_owned(), status))
         })
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_numstat;
+    use crate::domain::repository::FileStatus;
+
+    use super::{parse_name_status, parse_numstat};
 
     #[test]
     fn parses_text_and_binary_stats() {
@@ -223,5 +265,13 @@ mod tests {
         assert_eq!(files[0].additions, 12);
         assert_eq!(files[0].path, "src/retry.ts");
         assert_eq!(files[1].additions, 0);
+    }
+
+    #[test]
+    fn parses_file_lifecycle_statuses() {
+        let statuses = parse_name_status("A\tsrc/new.rs\nM\tsrc/lib.rs\nD\tsrc/old.rs\n");
+        assert_eq!(statuses["src/new.rs"], FileStatus::Added);
+        assert_eq!(statuses["src/lib.rs"], FileStatus::Modified);
+        assert_eq!(statuses["src/old.rs"], FileStatus::Deleted);
     }
 }

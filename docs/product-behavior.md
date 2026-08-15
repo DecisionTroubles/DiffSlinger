@@ -10,6 +10,8 @@
 - Project switcher shows saved-project count before opening, then lists up to 12 recent repositories with paths, current-project state, removal controls, and an explicit empty state.
 - Diff switches between unified and split views.
 - Diffs show complete files by default and use character-level emphasis inside changed text while unchanged code remains neutral; the previous filled-line emphasis remains optional.
+- Whole-file additions and deletions use neutral code rendering with a lifecycle badge in the toolbar; unified mode collapses the line-number column that cannot contain content.
+- Added/deleted lifecycle appears in a dedicated full-width status bar. Opening a new file starts at its top; opening a modified or deleted file centers its first changed line and resets horizontal scroll.
 - Neovim action is an icon button with accessible label and a configurable executable. Arguments are passed directly; no shell command string is evaluated.
 - Files and hunks support viewed state and keyboard navigation; `J`/`K` keep the selected file visible while moving.
 - `Shift+C` opens searchable Git history from any source in an open repository.

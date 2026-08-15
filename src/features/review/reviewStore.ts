@@ -18,10 +18,16 @@ const [gitWorkspace, setGitWorkspace] = createSignal<GitWorkspaceSummary | null>
 const [source, setSource] = createStore<ReviewSource>(emptySource);
 const [files, setFiles] = createStore<ChangedFile[]>([]);
 const [rows, setRows] = createStore<DiffRow[]>([]);
+const [rowsRevision, setRowsRevision] = createSignal(0);
 const [commits, setCommits] = createStore<CommitSummary[]>([]);
 const [steps, setSteps] = createStore<StepSummary[]>([]);
 
 const selectedFile = () => files.find((file) => file.id === selectedFileId()) ?? files[0];
+
+function replaceRows(nextRows: DiffRow[]) {
+  setRows(reconcile(nextRows));
+  setRowsRevision((revision) => revision + 1);
+}
 
 function toggleViewed(fileId = selectedFileId()) {
   if (!fileId) return;
@@ -45,7 +51,7 @@ function loadReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows
     setSelectedFileId(nextFiles[0]?.id ?? "");
     setSource(reconcile(nextSource));
     setFiles(reconcile(nextFiles));
-    setRows(reconcile(nextRows));
+    replaceRows(nextRows);
     setRepositoryPath(path);
     setSourceKind(nextSource.kind);
     setViewedFiles(new Set<string>());
@@ -64,7 +70,7 @@ function refreshReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextR
     setSelectedFileId(nextSelected);
     setSource(reconcile(nextSource));
     setFiles(reconcile(nextFiles));
-    setRows(reconcile(nextRows));
+    replaceRows(nextRows);
     setRepositoryPath(path);
   });
 }
@@ -73,6 +79,7 @@ export const reviewStore = {
   source,
   files,
   rows,
+  rowsRevision,
   sourceKind,
   setSourceKind,
   selectedFileId,
@@ -106,5 +113,5 @@ export const reviewStore = {
   loadReview,
   refreshReview,
   clearReview,
-  setRows: (nextRows: DiffRow[]) => setRows(reconcile(nextRows)),
+  setRows: replaceRows,
 };

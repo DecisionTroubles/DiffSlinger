@@ -1,6 +1,7 @@
 export type SourceKind = "agent-step" | "commit" | "pull-request" | "working-tree";
 export type DiffMode = "unified" | "split";
 export type DiffRowKind = "context" | "addition" | "deletion" | "hunk";
+export type FileStatus = "added" | "modified" | "deleted";
 
 export interface ReviewSource {
   id: string;
@@ -18,6 +19,7 @@ export interface ChangedFile {
   additions: number;
   deletions: number;
   viewed: boolean;
+  status: FileStatus;
 }
 
 export interface CommitSummary {

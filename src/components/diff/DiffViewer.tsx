@@ -8,7 +8,9 @@ import { DiffRow } from "./DiffRow";
 import { syntaxStore } from "../../features/syntax/syntaxStore";
 import { settingsStore } from "../../features/settings/settingsStore";
 import { explainPocket } from "../../features/pockets/explanationController";
-import { buildIntralineRanges } from "../../lib/intralineDiff";
+import { buildIntralineRanges, type TextRange } from "../../lib/intralineDiff";
+import { initialDiffRowIndex } from "../../lib/diffNavigation";
+import { createDiffViewportController, diffRowHeight } from "../../features/review/diffViewportController";
 
 interface RowSelection {
   startIndex: number;
@@ -19,13 +21,12 @@ export const DiffViewer: Component = () => {
   const [scrollElement, setScrollElement] = createSignal<HTMLDivElement>();
   const [selection, setSelection] = createSignal<RowSelection | null>(null);
   const rows = () => reviewStore.rows;
-
-  createEffect(() => {
-    reviewStore.source.id;
-    reviewStore.selectedFileId();
-    setSelection(null);
-    window.getSelection()?.removeAllRanges();
-  });
+  const fileStatus = () => reviewStore.selectedFile()?.status ?? "modified";
+  const documentKey = () => `${reviewStore.source.id}:${reviewStore.selectedFileId()}`;
+  const viewportController = createDiffViewportController(
+    (callback) => window.requestAnimationFrame(callback),
+    (frame) => window.cancelAnimationFrame(frame),
+  );
 
   onMount(() => {
     window.addEventListener("diffslinger:explain-selection", explainCurrentContext);
@@ -35,21 +36,55 @@ export const DiffViewer: Component = () => {
   const virtualizer = createVirtualizer({
     get count() { return rows().length; },
     getScrollElement: () => scrollElement() ?? null,
-    estimateSize: () => 25,
+    estimateSize: () => diffRowHeight(settingsStore.settings().fontSize),
+    getItemKey: (index) => `${documentKey()}:${reviewStore.rowsRevision()}:${rows()[index]?.id ?? index}`,
     initialRect: { width: 1200, height: 800 },
     overscan: 16,
   });
+
+  createEffect(() => {
+    reviewStore.source.id;
+    reviewStore.selectedFileId();
+    setSelection(null);
+    window.getSelection()?.removeAllRanges();
+  });
+
+  createEffect(() => {
+    const status = fileStatus();
+    viewportController.sync({
+      documentKey: documentKey(),
+      revision: reviewStore.rowsRevision(),
+      rowCount: rows().length,
+      targetIndex: initialDiffRowIndex(rows(), status),
+      alignment: status === "added" ? "start" : "center",
+    }, {
+      resetOrigin: () => {
+        const viewport = scrollElement();
+        if (!viewport) return;
+        viewport.scrollTop = 0;
+        viewport.scrollLeft = 0;
+      },
+      resetMeasurements: () => virtualizer.measure(),
+      hasVisibleChange: () => Boolean(scrollElement()?.querySelector(".diff-row.addition, .diff-row.deletion")),
+      scrollToIndex: (index, alignment) => virtualizer.scrollToIndex(index, { align: alignment }),
+    });
+  });
+
+  onCleanup(() => viewportController.dispose());
 
   const selectedIds = createMemo(() => {
     const value = selection();
     if (!value) return new Set<string>();
     return new Set(rows().slice(value.startIndex, value.endIndex + 1).map((row) => row.id));
   });
-  const intralineRanges = createMemo(() => buildIntralineRanges(rows()));
+  const intralineRanges = createMemo(() => fileStatus() === "modified"
+    ? buildIntralineRanges(rows())
+    : new Map<string, TextRange[]>());
   const contentWidth = createMemo(() => {
     const longestLine = rows().reduce((longest, row) => Math.max(longest, row.content.replace(/\t/g, "    ").length), 0);
     const codeWidth = longestLine * settingsStore.settings().fontSize * 0.62;
-    return reviewStore.diffMode() === "split" ? Math.max(760, (codeWidth + 86) * 2) : Math.max(760, codeWidth + 142);
+    if (reviewStore.diffMode() === "split") return Math.max(760, (codeWidth + 72) * 2);
+    return Math.max(760, codeWidth + (fileStatus() === "modified" ? 124 : 78));
   });
 
   function captureSelection(): RowSelection | null {
@@ -141,7 +176,7 @@ export const DiffViewer: Component = () => {
   }
 
   return (
-    <div class={`diff-viewport highlight-${settingsStore.settings().diffHighlightMode}`} ref={setScrollElement} onMouseUp={selectNativeRows}>
+    <div class={`diff-viewport highlight-${settingsStore.settings().diffHighlightMode} file-${fileStatus()}`} ref={setScrollElement} onMouseUp={selectNativeRows}>
       <div class="virtual-diff" style={{ height: `${virtualizer.getTotalSize()}px`, "min-width": `${contentWidth()}px` }}>
         <For each={virtualizer.getVirtualItems()}>
           {(virtualRow) => {
@@ -155,6 +190,7 @@ export const DiffViewer: Component = () => {
                       class="virtual-row"
                       style={{ transform: `translateY(${virtualRow.start}px)` }}
                       data-index={virtualRow.index}
+                      ref={(element) => virtualizer.measureElement(element)}
                     >
                       <DiffRow
                         row={value}

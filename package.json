@@ -10,7 +10,8 @@
     "test": "vitest run",
     "tauri": "tauri",
     "cargo:test": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "cargo:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml --check"
+    "cargo:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+    "cargo:prune": "cargo clean --manifest-path src-tauri/Cargo.toml --profile dev"
   },
   "dependencies": {
     "@solidjs/router": "^0.15.4",

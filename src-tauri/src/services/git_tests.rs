@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::domain::repository::{FileDiffRequest, RepositoryRequest, SourceKind};
+use crate::domain::repository::{FileDiffRequest, FileStatus, RepositoryRequest, SourceKind};
 use crate::services::git::GitService;
 
 #[test]
@@ -19,11 +19,19 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
     run_git(&root, &["config", "user.name", "DiffSlinger Test"]);
     fs::write(root.join("tracked.txt"), "header\nbefore\nfooter\n")
         .expect("write tracked baseline");
-    run_git(&root, &["add", "tracked.txt"]);
+    let spread_before = (1..=80)
+        .map(|line| format!("line {line}\n"))
+        .collect::<String>();
+    fs::write(root.join("spread.txt"), &spread_before).expect("write spread baseline");
+    run_git(&root, &["add", "tracked.txt", "spread.txt"]);
     run_git(&root, &["commit", "-m", "baseline"]);
     run_git(&root, &["branch", "feature"]);
 
     fs::write(root.join("tracked.txt"), "header\nafter\nfooter\n").expect("modify tracked file");
+    let spread_after = spread_before
+        .replace("line 10\n", "line 10\nfirst addition\n")
+        .replace("line 70\n", "line 70\nsecond addition\n");
+    fs::write(root.join("spread.txt"), spread_after).expect("modify separated regions");
     fs::write(root.join("new.txt"), "new\nfile\n").expect("write untracked file");
 
     let request = RepositoryRequest {
@@ -44,10 +52,29 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
     assert_eq!(switched.current_branch, "feature");
     let files = service.changed_files(&request).expect("load changed files");
 
-    assert_eq!(files.len(), 2);
+    assert_eq!(files.len(), 3);
     assert!(files.iter().all(|file| !file.id.is_empty()));
     assert!(files.iter().any(|file| file.path == "tracked.txt"));
-    assert!(files.iter().any(|file| file.path == "new.txt"));
+    assert!(
+        files
+            .iter()
+            .any(|file| file.path == "tracked.txt" && file.status == FileStatus::Modified)
+    );
+    assert!(
+        files
+            .iter()
+            .any(|file| file.path == "new.txt" && file.status == FileStatus::Added)
+    );
+
+    let spread = service
+        .file_diff_payload(&FileDiffRequest {
+            repository: request.clone(),
+            file_path: "spread.txt".to_owned(),
+        })
+        .expect("load separated full-file edits");
+    assert_eq!(spread.diff.matches("\n@@").count(), 1);
+    assert!(spread.diff.contains("+first addition"));
+    assert!(spread.diff.contains("+second addition"));
 
     let commits = service.recent_commits(10).expect("load commit history");
     assert_eq!(commits.len(), 1);

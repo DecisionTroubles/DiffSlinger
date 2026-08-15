@@ -13,7 +13,7 @@ const source: ReviewSource = {
   deletions: 0,
 };
 
-const file = (id: string): ChangedFile => ({ id, path: `${id}.ts`, additions: 1, deletions: 0, viewed: false });
+const file = (id: string): ChangedFile => ({ id, path: `${id}.ts`, additions: 1, deletions: 0, viewed: false, status: "modified" });
 
 describe("reviewStore live refresh", () => {
   afterEach(() => reviewStore.loadReview(emptySource, [], [], ""));
@@ -28,5 +28,13 @@ describe("reviewStore live refresh", () => {
     expect(reviewStore.selectedFileId()).toBe("b");
     expect(reviewStore.viewedFiles().has("b")).toBe(true);
     expect(reviewStore.files.map((item) => item.id)).toEqual(["b", "c"]);
+  });
+
+  it("revisions every row document replacement", () => {
+    const before = reviewStore.rowsRevision();
+    reviewStore.setRows([]);
+    expect(reviewStore.rowsRevision()).toBe(before + 1);
+    reviewStore.refreshReview(source, [file("a")], [], "C:/repo");
+    expect(reviewStore.rowsRevision()).toBe(before + 2);
   });
 });

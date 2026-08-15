@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::domain::repository::ChangedFile;
+use crate::domain::repository::{ChangedFile, FileStatus};
 use crate::error::AppError;
 
 pub fn describe_untracked_file(repository: &Path, relative: &str) -> Result<ChangedFile, AppError> {
@@ -15,6 +15,7 @@ pub fn describe_untracked_file(repository: &Path, relative: &str) -> Result<Chan
         additions,
         deletions: 0,
         viewed: false,
+        status: FileStatus::Added,
     })
 }
 
@@ -41,6 +42,8 @@ pub fn build_untracked_diff(repository: &Path, relative: &str) -> Result<String,
 mod tests {
     use std::fs;
 
+    use crate::domain::repository::FileStatus;
+
     use super::{build_untracked_diff, describe_untracked_file};
 
     #[test]
@@ -53,6 +56,7 @@ mod tests {
         let diff = build_untracked_diff(&root, "new.ts").expect("build diff");
 
         assert_eq!(file.additions, 2);
+        assert_eq!(file.status, FileStatus::Added);
         assert!(diff.contains("@@ -0,0 +1,2 @@"));
         assert!(diff.contains("+two"));
         fs::remove_dir_all(&root).expect("remove fixture");
