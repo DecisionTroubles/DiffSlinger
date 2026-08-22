@@ -9,6 +9,7 @@ const hotkeyLabels: Record<keyof HotkeySettings, string> = {
   toggleSidebar: "Toggle changes sidebar",
   togglePockets: "Toggle file threads",
   openCommitHistory: "Open Git history",
+  openChangeMap: "Open change map",
   explainSelection: "Explain file or selected lines",
   markViewed: "Mark file viewed",
   nextFile: "Next file",

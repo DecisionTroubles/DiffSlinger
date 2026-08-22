@@ -14,6 +14,7 @@ const [viewedFiles, setViewedFiles] = createSignal(new Set<string>());
 const [selectedCommitHash, setSelectedCommitHash] = createSignal("");
 const [selectedStepId, setSelectedStepId] = createSignal("");
 const [historyOpen, setHistoryOpen] = createSignal(false);
+const [mapOpen, setMapOpen] = createSignal(false);
 const [gitWorkspace, setGitWorkspace] = createSignal<GitWorkspaceSummary | null>(null);
 const [source, setSource] = createStore<ReviewSource>(emptySource);
 const [files, setFiles] = createStore<ChangedFile[]>([]);
@@ -101,6 +102,8 @@ export const reviewStore = {
   setSelectedCommitHash,
   historyOpen,
   setHistoryOpen,
+  mapOpen,
+  setMapOpen,
   gitWorkspace,
   setGitWorkspace,
   steps,

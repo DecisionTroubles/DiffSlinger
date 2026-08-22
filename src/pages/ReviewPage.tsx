@@ -10,6 +10,7 @@ import { reviewStore } from "../features/review/reviewStore";
 import { pocketStore } from "../features/pockets/pocketStore";
 import { SidebarResizeHandle } from "../components/sidebar/SidebarResizeHandle";
 import { CommitWorkspace } from "../components/history/CommitWorkspace";
+import { FileMapWorkspace } from "../components/sidebar/FileMapWorkspace";
 
 export const ReviewPage: Component = () => {
   const [sidebarWidth, setSidebarWidth] = createSignal(readSidebarWidth());
@@ -38,6 +39,7 @@ export const ReviewPage: Component = () => {
       <Show when={pocketStore.workspaceOpen()}><AIWorkspace /></Show>
       <Show when={pocketStore.explorerOpen()}><ThreadExplorer /></Show>
       <Show when={reviewStore.historyOpen()}><CommitWorkspace /></Show>
+      <Show when={reviewStore.mapOpen()}><FileMapWorkspace /></Show>
     </main>
   );
 };

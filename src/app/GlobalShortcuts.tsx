@@ -25,6 +25,7 @@ export const GlobalShortcuts: Component = () => {
       if (eventMatchesHotkey(event, hotkeys.toggleSidebar)) reviewStore.setSidebarOpen((open) => !open);
       else if (eventMatchesHotkey(event, hotkeys.togglePockets)) pocketStore.setPanelOpen((open) => !open);
       else if (eventMatchesHotkey(event, hotkeys.openCommitHistory)) void openCommitHistory();
+      else if (eventMatchesHotkey(event, hotkeys.openChangeMap)) reviewStore.setMapOpen(true);
       else if (eventMatchesHotkey(event, hotkeys.explainSelection)) window.dispatchEvent(new Event("diffslinger:explain-selection"));
       else if (eventMatchesHotkey(event, hotkeys.markViewed)) reviewStore.toggleViewed();
       else if (eventMatchesHotkey(event, hotkeys.nextFile)) void moveReviewFile(1);

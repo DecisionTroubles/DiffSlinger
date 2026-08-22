@@ -1,17 +1,30 @@
 import type { Component } from "solid-js";
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { chooseRepository, openCommitHistory, selectReviewFile, selectStep } from "../../features/review/repositoryController";
 import { reviewStore } from "../../features/review/reviewStore";
+import { buildFileGroups, type FileGroupNode } from "../../lib/fileGrouping";
 import { RepositoryMenu } from "./RepositoryMenu";
 import { copyText } from "../../lib/clipboard";
 
 export const ChangesSidebar: Component = () => {
   const [copiedCommit, setCopiedCommit] = createSignal(false);
+  const [collapsedFolders, setCollapsedFolders] = createSignal(new Set<string>());
   const reviewedCount = () => reviewStore.viewedFiles().size;
   const selectedCommit = () => reviewStore.commits.find((commit) => commit.hash === reviewStore.selectedCommitHash());
   const newestSteps = () => [...reviewStore.steps].reverse();
   const fileButtons = new Map<string, HTMLButtonElement>();
   let scrollFrame: number | undefined;
+
+  const fileGroups = createMemo(() => buildFileGroups(reviewStore.files.map((file) => file.path), reviewStore.files));
+
+  function toggleFolder(path: string) {
+    setCollapsedFolders((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }
 
   createEffect(() => {
     const fileId = reviewStore.selectedFileId();
@@ -27,6 +40,73 @@ export const ChangesSidebar: Component = () => {
     if (scrollFrame !== undefined) window.cancelAnimationFrame(scrollFrame);
     fileButtons.clear();
   });
+
+  const renderGroup = (group: FileGroupNode, depth: number) => {
+    const collapsed = () => collapsedFolders().has(group.path);
+    return (
+      <Show
+        when={group.children.length > 0}
+        fallback={
+          <For each={group.files}>
+            {(file) => (
+              <button
+                ref={(element) => fileButtons.set(file.id, element)}
+                type="button"
+                tabIndex={-1}
+                class="file-item"
+                style={{ "--depth": `${depth}` }}
+                classList={{ active: reviewStore.selectedFileId() === file.id }}
+                onClick={() => void selectReviewFile(file.id)}
+              >
+                <span class="review-dot" classList={{ viewed: reviewStore.viewedFiles().has(file.id) }} aria-label={reviewStore.viewedFiles().has(file.id) ? "Viewed" : "Not viewed"}>
+                  {reviewStore.viewedFiles().has(file.id) ? "✓" : ""}
+                </span>
+                <span class="file-path">{file.path}</span>
+                <span class="file-stats"><span class="addition">+{file.additions}</span><span class="deletion">−{file.deletions}</span></span>
+              </button>
+            )}
+          </For>
+        }
+      >
+        <div class="folder-group">
+          <button
+            type="button"
+            tabIndex={-1}
+            class="folder-item"
+            style={{ "--depth": `${depth}` }}
+            aria-expanded={!collapsed()}
+            onClick={() => toggleFolder(group.path)}
+          >
+            <span class="folder-caret" classList={{ collapsed: collapsed() }}>▸</span>
+            <span class="folder-name">{group.name}</span>
+            <span class="file-stats"><span class="addition">+{group.stats.additions}</span><span class="deletion">−{group.stats.deletions}</span></span>
+          </button>
+          <Show when={!collapsed()}>
+            <For each={group.children}>{(child) => renderGroup(child, depth + 1)}</For>
+            <For each={group.files}>
+              {(file) => (
+                <button
+                  ref={(element) => fileButtons.set(file.id, element)}
+                  type="button"
+                  tabIndex={-1}
+                  class="file-item"
+                  style={{ "--depth": `${depth + 1}` }}
+                  classList={{ active: reviewStore.selectedFileId() === file.id }}
+                  onClick={() => void selectReviewFile(file.id)}
+                >
+                  <span class="review-dot" classList={{ viewed: reviewStore.viewedFiles().has(file.id) }} aria-label={reviewStore.viewedFiles().has(file.id) ? "Viewed" : "Not viewed"}>
+                    {reviewStore.viewedFiles().has(file.id) ? "✓" : ""}
+                  </span>
+                  <span class="file-path">{file.path}</span>
+                  <span class="file-stats"><span class="addition">+{file.additions}</span><span class="deletion">−{file.deletions}</span></span>
+                </button>
+              )}
+            </For>
+          </Show>
+        </div>
+      </Show>
+    );
+  };
 
   async function copyCommit() {
     const commit = selectedCommit();
@@ -82,6 +162,12 @@ export const ChangesSidebar: Component = () => {
             </button>
           </div>
         </Show>
+        <Show when={reviewStore.files.length > 0}>
+          <button type="button" class="change-map-trigger" title="Open change map (Shift+M)" onClick={() => reviewStore.setMapOpen(true)}>
+            <span>Change map</span>
+            <small>{reviewStore.source.filesChanged} files across project</small>
+          </button>
+        </Show>
         <Show when={reviewStore.sourceKind() === "agent-step" && reviewStore.steps.length > 0}>
           <div class="step-picker">
             <span>STEP</span>
@@ -96,24 +182,7 @@ export const ChangesSidebar: Component = () => {
       </div>
 
       <nav class="file-list">
-        <For each={reviewStore.files}>
-          {(file) => (
-            <button
-              ref={(element) => fileButtons.set(file.id, element)}
-              type="button"
-              tabIndex={-1}
-              class="file-item"
-              classList={{ active: reviewStore.selectedFileId() === file.id }}
-              onClick={() => void selectReviewFile(file.id)}
-            >
-              <span class="review-dot" classList={{ viewed: reviewStore.viewedFiles().has(file.id) }} aria-label={reviewStore.viewedFiles().has(file.id) ? "Viewed" : "Not viewed"}>
-                {reviewStore.viewedFiles().has(file.id) ? "✓" : ""}
-              </span>
-              <span class="file-path">{file.path}</span>
-              <span class="file-stats"><span class="addition">+{file.additions}</span><span class="deletion">−{file.deletions}</span></span>
-            </button>
-          )}
-        </For>
+        <For each={fileGroups()}>{(group) => renderGroup(group, 0)}</For>
       </nav>
 
       <div class="review-progress">

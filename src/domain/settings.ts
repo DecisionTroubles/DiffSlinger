@@ -7,6 +7,7 @@ export interface HotkeySettings {
   toggleSidebar: string;
   togglePockets: string;
   openCommitHistory: string;
+  openChangeMap: string;
   explainSelection: string;
   markViewed: string;
   nextFile: string;
@@ -44,6 +45,7 @@ export const defaultSettings: AppSettings = {
     toggleSidebar: "Mod+B",
     togglePockets: "Mod+Shift+P",
     openCommitHistory: "Shift+C",
+    openChangeMap: "Shift+M",
     explainSelection: "E",
     markViewed: "V",
     nextFile: "J",
