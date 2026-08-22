@@ -92,6 +92,16 @@ function sortNodes(nodes: FileGroupNode[]): FileGroupNode[] {
   return nodes;
 }
 
+export function orderedFileIds(files: readonly ChangedFile[]): string[] {
+  const out: string[] = [];
+  const walk = (node: FileGroupNode) => {
+    for (const child of node.children) walk(child);
+    for (const file of node.files) out.push(file.id);
+  };
+  for (const group of buildFileGroups(files.map((file) => file.path), files)) walk(group);
+  return out;
+}
+
 export interface FileTile {
   file: ChangedFile;
   churn: number;

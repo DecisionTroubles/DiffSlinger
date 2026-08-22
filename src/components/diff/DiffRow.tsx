@@ -6,29 +6,53 @@ import type { SyntaxToken } from "../../domain/syntax";
 import type { TextRange } from "../../lib/intralineDiff";
 
 interface DiffRowProps {
-  row: DiffRowModel;
+  left: DiffRowModel | null;
+  right: DiffRowModel | null;
   mode: DiffMode;
   pockets: Pocket[];
   oldTokens?: SyntaxToken[];
   newTokens?: SyntaxToken[];
   selected: boolean;
-  changedRanges: TextRange[];
+  leftChanged: TextRange[];
+  rightChanged: TextRange[];
   onPocketClick: (id: string) => void;
 }
 
 export const DiffRow: Component<DiffRowProps> = (props) => (
   <div
-    class={`diff-row ${props.row.kind} ${props.mode}`}
+    class={`diff-row ${props.mode} ${props.mode === "unified" ? (props.left?.kind ?? "") : ""}`}
     classList={{ selected: props.selected }}
-    data-row-id={props.row.id}
-    data-old-line={props.row.oldLine ?? undefined}
-    data-new-line={props.row.newLine ?? undefined}
+    data-row-id={props.left?.id ?? props.right?.id ?? ""}
+    data-old-line={props.left?.oldLine ?? props.right?.oldLine ?? undefined}
+    data-new-line={props.left?.newLine ?? props.right?.newLine ?? undefined}
   >
-    <Show when={props.mode === "unified"} fallback={<SplitRow row={props.row} oldTokens={props.oldTokens} newTokens={props.newTokens} changedRanges={props.changedRanges} />}>
-      <div class="line-number old">{props.row.oldLine ?? ""}</div>
-      <div class="line-number new">{props.row.newLine ?? ""}</div>
-      <div class="change-sign">{signFor(props.row.kind)}</div>
-      <SyntaxCode content={props.row.content} tokens={props.row.kind === "deletion" ? props.oldTokens : props.newTokens} changedRanges={props.changedRanges} />
+    <Show
+      when={props.mode === "unified"}
+      fallback={
+        <SplitRow
+          left={props.left}
+          right={props.right}
+          oldTokens={props.oldTokens}
+          newTokens={props.newTokens}
+          leftChanged={props.leftChanged}
+          rightChanged={props.rightChanged}
+        />
+      }
+    >
+      <Show when={props.left} fallback={<><div class="line-number old" /><div class="line-number new" /><div class="change-sign"> </div></>}>
+        {(row) => (
+          <>
+            <div class="line-number old">{row().oldLine ?? ""}</div>
+            <div class="line-number new">{row().newLine ?? ""}</div>
+            <div class="change-sign">{signFor(row().kind)}</div>
+            <SyntaxCode
+              content={row().content}
+              tokens={row().kind === "deletion" ? props.oldTokens : props.newTokens}
+              changedRanges={props.leftChanged}
+            />
+          </>
+        )}
+      </Show>
     </Show>
     <Show when={props.pockets.length > 0}>
       <div class="row-pockets">
@@ -44,20 +68,52 @@ export const DiffRow: Component<DiffRowProps> = (props) => (
   </div>
 );
 
-const SplitRow: Component<{ row: DiffRowModel; oldTokens?: SyntaxToken[]; newTokens?: SyntaxToken[]; changedRanges: TextRange[] }> = (props) => (
-  <>
-    <div class="split-side old-side">
-      <div class="line-number">{props.row.oldLine ?? ""}</div>
-      <div class="change-sign">{props.row.kind === "deletion" ? "−" : " "}</div>
-      <SyntaxCode content={props.row.kind === "addition" ? "" : props.row.content} tokens={props.row.kind === "addition" ? undefined : props.oldTokens} changedRanges={props.row.kind === "addition" ? [] : props.changedRanges} />
-    </div>
-    <div class="split-side new-side">
-      <div class="line-number">{props.row.newLine ?? ""}</div>
-      <div class="change-sign">{props.row.kind === "addition" ? "+" : " "}</div>
-      <SyntaxCode content={props.row.kind === "deletion" ? "" : props.row.content} tokens={props.row.kind === "deletion" ? undefined : props.newTokens} changedRanges={props.row.kind === "deletion" ? [] : props.changedRanges} />
-    </div>
-  </>
-);
+const SplitRow: Component<{
+  left: DiffRowModel | null;
+  right: DiffRowModel | null;
+  oldTokens?: SyntaxToken[];
+  newTokens?: SyntaxToken[];
+  leftChanged: TextRange[];
+  rightChanged: TextRange[];
+}> = (props) => {
+  const isHunk = () => props.left?.kind === "hunk" || props.right?.kind === "hunk";
+  return (
+    <Show when={!isHunk()} fallback={
+      <div class="split-side hunk" style={{ "grid-column": "1 / -1" }}>
+        <div class="line-number" />
+        <div class="change-sign" />
+        <SyntaxCode
+          content={props.left?.content ?? props.right?.content ?? ""}
+          tokens={undefined}
+          changedRanges={[]}
+        />
+      </div>
+    }>
+      <div class="split-side old-side" classList={{ [props.left ? sideClass(props.left) : "empty"]: true }}>
+        <div class="line-number">{props.left?.oldLine ?? ""}</div>
+        <div classList={{ "change-sign": true }}>{props.left?.kind === "deletion" ? "−" : " "}</div>
+        <SyntaxCode
+          content={props.left && props.left.kind !== "addition" ? props.left.content : ""}
+          tokens={props.left && props.left.kind !== "addition" ? props.oldTokens : undefined}
+          changedRanges={props.left && props.left.kind !== "addition" ? props.leftChanged : []}
+        />
+      </div>
+      <div class="split-side new-side" classList={{ [props.right ? sideClass(props.right) : "empty"]: true }}>
+        <div class="line-number">{props.right?.newLine ?? ""}</div>
+        <div class="change-sign">{props.right ? (props.right.kind === "addition" ? "+" : " ") : " "}</div>
+        <SyntaxCode
+          content={props.right && props.right.kind !== "deletion" ? props.right.content : ""}
+          tokens={props.right && props.right.kind !== "deletion" ? props.newTokens : undefined}
+          changedRanges={props.right && props.right.kind !== "deletion" ? props.rightChanged : []}
+        />
+      </div>
+    </Show>
+  );
+};
+
+function sideClass(row: DiffRowModel): string {
+  return row.kind;
+}
 
 const SyntaxCode: Component<{ content: string; tokens?: SyntaxToken[]; changedRanges: TextRange[] }> = (props) => (
   <code class="code-text">

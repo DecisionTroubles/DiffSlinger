@@ -1,5 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import type { CommitSummary, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
+import { orderedFileIds } from "../../lib/fileGrouping";
 import { parseUnifiedDiff } from "../../lib/parseUnifiedDiff";
 import { getGitWorkspace, inspectRepository, listCommits, loadFileDiff, switchRepositoryBranch } from "../../services/repository";
 import { repositoryHistoryStore } from "../repositories/repositoryHistoryStore";
@@ -8,6 +9,7 @@ import { syntaxStore } from "../syntax/syntaxStore";
 import { reviewStore } from "./reviewStore";
 
 let loadGeneration = 0;
+let pendingMoveTimeout: number | undefined;
 
 export async function chooseRepository(): Promise<void> {
   if (!("__TAURI_INTERNALS__" in window)) {
@@ -189,13 +191,18 @@ async function loadSourceData(repositoryPath: string, kind: "working-tree" | "co
 }
 
 export async function selectReviewFile(fileId: string): Promise<void> {
+  if (!fileId) return;
+  const repositoryPath = reviewStore.repositoryPath();
+  const file = reviewStore.files.find((candidate) => candidate.id === fileId);
+  if (!repositoryPath || !file) return;
+  if (pendingMoveTimeout !== undefined) {
+    window.clearTimeout(pendingMoveTimeout);
+    pendingMoveTimeout = undefined;
+  }
   const generation = ++loadGeneration;
   reviewStore.setSelectedFileId(fileId);
   reviewStore.setRows([]);
   void syntaxStore.highlight("", null, null);
-  const repositoryPath = reviewStore.repositoryPath();
-  const file = reviewStore.files.find((candidate) => candidate.id === fileId);
-  if (!repositoryPath || !file) return;
 
   reviewStore.setLoading(true);
   reviewStore.setError(null);
@@ -257,11 +264,24 @@ export async function refreshWorkingTree(): Promise<void> {
   }
 }
 
-export async function moveReviewFile(offset: number): Promise<void> {
-  const current = reviewStore.files.findIndex((file) => file.id === reviewStore.selectedFileId());
-  const next = Math.min(reviewStore.files.length - 1, Math.max(0, current + offset));
-  const file = reviewStore.files[next];
-  if (file) await selectReviewFile(file.id);
+export function moveReviewFile(offset: number): void {
+  const ids = orderedFileIds(reviewStore.files);
+  if (!ids.length) return;
+  const currentId = reviewStore.selectedFileId();
+  let currentIndex = ids.indexOf(currentId);
+  let nextIndex: number;
+  if (currentIndex === -1) nextIndex = 0;
+  else nextIndex = Math.min(ids.length - 1, Math.max(0, currentIndex + offset));
+  const nextId = ids[nextIndex];
+  if (!nextId || nextId === currentId) return;
+  const file = reviewStore.files.find((candidate) => candidate.id === nextId);
+  if (!file) return;
+  reviewStore.setSelectedFileId(nextId);
+  if (pendingMoveTimeout !== undefined) window.clearTimeout(pendingMoveTimeout);
+  pendingMoveTimeout = window.setTimeout(() => {
+    pendingMoveTimeout = undefined;
+    void selectReviewFile(nextId);
+  }, 150);
 }
 
 function buildSource(kind: "working-tree" | "commit", path: string, files: typeof reviewStore.files, commit?: CommitSummary): ReviewSource {

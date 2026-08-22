@@ -55,8 +55,17 @@
 .hunk .code-text { grid-column: 4; }
 .split-side { min-width: 0; display: grid; grid-template-columns: 44px 20px minmax(0, 1fr); }
 .split-side + .split-side { border-left: 1px solid var(--border); }
-.highlight-filled .addition .old-side, .highlight-filled .deletion .new-side { background: var(--bg); opacity: 0.55; }
-.highlight-focused .addition .old-side, .highlight-focused .deletion .new-side { color: var(--faint); background: var(--bg); }
+.highlight-filled .split-side.addition { background: var(--addition-bg); }
+.highlight-filled .split-side.deletion { background: var(--deletion-bg); }
+.highlight-focused .split-side.addition { box-shadow: inset 2px 0 var(--addition); }
+.highlight-focused .split-side.deletion { box-shadow: inset 2px 0 var(--deletion); }
+.highlight-focused .split-side.addition .line-number,
+.highlight-focused .split-side.addition .change-sign { background: var(--addition-bg); }
+.highlight-focused .split-side.deletion .line-number,
+.highlight-focused .split-side.deletion .change-sign { background: var(--deletion-bg); }
+.highlight-filled .split-side.empty { background: var(--bg); opacity: 0.55; }
+.highlight-focused .split-side.empty { color: var(--faint); background: var(--bg); }
+.split-side.hunk { color: #9ca7c9; background: #151923; }
 .row-pockets { position: absolute; z-index: 3; right: 10px; top: 3px; display: flex; gap: 5px; }
 .pocket-marker { display: flex; gap: 6px; align-items: center; max-width: 180px; height: 20px; padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b8c0cd; background: #191e25; border: 1px solid #4a5362; border-radius: 4px; font: 10px/1.2 Inter, sans-serif; }
 .pocket-marker span { color: var(--muted); }

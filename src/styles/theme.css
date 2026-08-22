@@ -1,0 +1,25 @@
+/*
+ * Theme colors. All UI color tokens live here so a future theme
+ * setting can override this block or load an alternate sheet.
+ */
+:root {
+  --bg: #0b0d10;
+  --surface-1: #0f1216;
+  --surface-2: #14181d;
+  --surface-3: #191e24;
+  --border: #222832;
+  --border-strong: #343c48;
+  --text: #e6e9ef;
+  --muted: #858e9d;
+  --faint: #56606f;
+  --accent: #7c86de;
+  --accent-strong: #9ba3e8;
+  --accent-soft: #1c2135;
+  --green: #3dd979;
+  --green-soft: #10281a;
+  --addition: #79d7af;
+  --addition-bg: #153329;
+  --deletion: #f08b99;
+  --deletion-bg: #382026;
+  --warning: #e5b962;
+}

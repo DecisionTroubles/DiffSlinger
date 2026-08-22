@@ -42,9 +42,12 @@ function toggleViewed(fileId = selectedFileId()) {
 
 function moveFile(offset: number) {
   if (!files.length) return;
-  const current = files.findIndex((file) => file.id === selectedFileId());
-  const next = Math.min(files.length - 1, Math.max(0, current + offset));
-  setSelectedFileId(files[next].id);
+  const ids = files.map((file) => file.id);
+  // Keep raw order for direct store helper; repositoryController owns grouped order
+  const current = ids.indexOf(selectedFileId());
+  const next = Math.min(ids.length - 1, Math.max(0, (current === -1 ? 0 : current + offset)));
+  const target = files[next];
+  if (target) setSelectedFileId(target.id);
 }
 
 function loadReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows: DiffRow[], path: string) {

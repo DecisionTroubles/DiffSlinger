@@ -2,6 +2,7 @@ import type { Component } from "solid-js";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 import type { PocketAnchor } from "../../domain/pocket";
+import type { DiffRow as DiffRowModelReview } from "../../domain/review";
 import { reviewStore } from "../../features/review/reviewStore";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { DiffRow } from "./DiffRow";
@@ -17,12 +18,44 @@ interface RowSelection {
   endIndex: number;
 }
 
+interface RenderItem {
+  left: DiffRowModelReview | null;
+  right: DiffRowModelReview | null;
+}
+
 export const DiffViewer: Component = () => {
   const [scrollElement, setScrollElement] = createSignal<HTMLDivElement>();
   const [selection, setSelection] = createSignal<RowSelection | null>(null);
   const rows = () => reviewStore.rows;
   const fileStatus = () => reviewStore.selectedFile()?.status ?? "modified";
-  const documentKey = () => `${reviewStore.source.id}:${reviewStore.selectedFileId()}`;
+  const isSplit = () => reviewStore.diffMode() === "split";
+
+  const renderItems = createMemo<RenderItem[]>(() => {
+    const source = rows();
+    if (!isSplit()) return source.map((row) => ({ left: row, right: null }));
+    const items: RenderItem[] = [];
+    let deletions: DiffRowModelReview[] = [];
+    let additions: DiffRowModelReview[] = [];
+    const flush = () => {
+      const count = Math.max(deletions.length, additions.length);
+      for (let index = 0; index < count; index += 1) {
+        items.push({ left: deletions[index] ?? null, right: additions[index] ?? null });
+      }
+      deletions = [];
+      additions = [];
+    };
+    for (const row of source) {
+      if (row.kind === "deletion") deletions.push(row);
+      else if (row.kind === "addition") additions.push(row);
+      else {
+        flush();
+        items.push({ left: row, right: row });
+      }
+    }
+    flush();
+    return items;
+  });
+  const documentKey = () => `${reviewStore.source.id}:${reviewStore.selectedFileId()}:${reviewStore.diffMode()}`;
   const viewportController = createDiffViewportController(
     (callback) => window.requestAnimationFrame(callback),
     (frame) => window.cancelAnimationFrame(frame),
@@ -34,10 +67,13 @@ export const DiffViewer: Component = () => {
   });
 
   const virtualizer = createVirtualizer({
-    get count() { return rows().length; },
+    get count() { return renderItems().length; },
     getScrollElement: () => scrollElement() ?? null,
     estimateSize: () => diffRowHeight(settingsStore.settings().fontSize),
-    getItemKey: (index) => `${documentKey()}:${reviewStore.rowsRevision()}:${rows()[index]?.id ?? index}`,
+    getItemKey: (index) => {
+      const item = renderItems()[index];
+      return `${documentKey()}:${reviewStore.rowsRevision()}:${item?.left?.id ?? item?.right?.id ?? index}:${item?.right?.id ?? ""}`;
+    },
     initialRect: { width: 1200, height: 800 },
     overscan: 16,
   });
@@ -51,11 +87,16 @@ export const DiffViewer: Component = () => {
 
   createEffect(() => {
     const status = fileStatus();
+    const targetRowIndex = initialDiffRowIndex(rows(), status);
+    const targetRowId = rows()[targetRowIndex]?.id;
+    const itemIndex = targetRowId
+      ? renderItems().findIndex((item) => item.left?.id === targetRowId || item.right?.id === targetRowId)
+      : -1;
     viewportController.sync({
       documentKey: documentKey(),
       revision: reviewStore.rowsRevision(),
-      rowCount: rows().length,
-      targetIndex: initialDiffRowIndex(rows(), status),
+      rowCount: renderItems().length,
+      targetIndex: Math.max(0, itemIndex),
       alignment: status === "added" ? "start" : "center",
     }, {
       resetOrigin: () => {
@@ -65,7 +106,7 @@ export const DiffViewer: Component = () => {
         viewport.scrollLeft = 0;
       },
       resetMeasurements: () => virtualizer.measure(),
-      hasVisibleChange: () => Boolean(scrollElement()?.querySelector(".diff-row.addition, .diff-row.deletion")),
+      hasVisibleChange: () => Boolean(scrollElement()?.querySelector(".split-side.addition, .split-side.deletion, .diff-row.addition, .diff-row.deletion")),
       scrollToIndex: (index, alignment) => virtualizer.scrollToIndex(index, { align: alignment }),
     });
   });
@@ -180,11 +221,11 @@ export const DiffViewer: Component = () => {
       <div class="virtual-diff" style={{ height: `${virtualizer.getTotalSize()}px`, "min-width": `${contentWidth()}px` }}>
         <For each={virtualizer.getVirtualItems()}>
           {(virtualRow) => {
-            const row = () => rows()[virtualRow.index];
+            const item = () => renderItems()[virtualRow.index];
             return (
-              <Show when={row()}>
-                {(currentRow) => {
-                  const value = currentRow();
+              <Show when={item()}>
+                {(current) => {
+                  const value = current();
                   return (
                     <div
                       class="virtual-row"
@@ -193,18 +234,20 @@ export const DiffViewer: Component = () => {
                       ref={(element) => virtualizer.measureElement(element)}
                     >
                       <DiffRow
-                        row={value}
+                        left={value.left}
+                        right={value.right}
                         mode={reviewStore.diffMode()}
                         pockets={pocketStore.pockets().filter((pocket) =>
                           pocket.sourceId === reviewStore.source.id
                           && pocket.anchor.fileId === reviewStore.selectedFileId()
                           && (pocket.scope ?? "selection") === "selection"
-                          && pocket.anchor.endRowId === value.id,
+                          && (value.left ? pocket.anchor.endRowId === value.left.id : false || (value.right ? pocket.anchor.endRowId === value.right.id : false)),
                         )}
-                        oldTokens={value.oldLine ? syntaxStore.oldLines()[value.oldLine - 1] : undefined}
-                        newTokens={value.newLine ? syntaxStore.newLines()[value.newLine - 1] : undefined}
-                        selected={selectedIds().has(value.id)}
-                        changedRanges={intralineRanges().get(value.id) ?? []}
+                        oldTokens={value.left?.oldLine ? syntaxStore.oldLines()[value.left.oldLine - 1] : undefined}
+                        newTokens={newLineTokens(value.left, value.right, syntaxStore)}
+                        selected={(value.left ? selectedIds().has(value.left.id) : false) || (value.right ? selectedIds().has(value.right.id) : false)}
+                        leftChanged={value.left ? (intralineRanges().get(value.left.id) ?? []) : []}
+                        rightChanged={value.right ? (intralineRanges().get(value.right.id) ?? []) : []}
                         onPocketClick={pocketStore.openPocket}
                       />
                     </div>
@@ -223,4 +266,9 @@ export const DiffViewer: Component = () => {
 function elementFromNode(node: Node | null): Element | null {
   if (!node) return null;
   return node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
+}
+
+function newLineTokens(left: DiffRowModelReview | null, right: DiffRowModelReview | null, syntax: typeof syntaxStore) {
+  const newLine = right?.newLine ?? left?.newLine;
+  return newLine ? syntax.newLines()[newLine - 1] : undefined;
 }

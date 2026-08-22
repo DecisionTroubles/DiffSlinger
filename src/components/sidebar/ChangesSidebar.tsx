@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "so
 import { chooseRepository, openCommitHistory, selectReviewFile, selectStep } from "../../features/review/repositoryController";
 import { reviewStore } from "../../features/review/reviewStore";
 import { buildFileGroups, type FileGroupNode } from "../../lib/fileGrouping";
+import { FolderIcon, FileIcon } from "../common/EntryIcons";
 import { RepositoryMenu } from "./RepositoryMenu";
 import { copyText } from "../../lib/clipboard";
 
@@ -61,6 +62,7 @@ export const ChangesSidebar: Component = () => {
                 <span class="review-dot" classList={{ viewed: reviewStore.viewedFiles().has(file.id) }} aria-label={reviewStore.viewedFiles().has(file.id) ? "Viewed" : "Not viewed"}>
                   {reviewStore.viewedFiles().has(file.id) ? "✓" : ""}
                 </span>
+                <FileIcon class={`status-${file.status}`} />
                 <span class="file-path">{file.path}</span>
                 <span class="file-stats"><span class="addition">+{file.additions}</span><span class="deletion">−{file.deletions}</span></span>
               </button>
@@ -78,6 +80,7 @@ export const ChangesSidebar: Component = () => {
             onClick={() => toggleFolder(group.path)}
           >
             <span class="folder-caret" classList={{ collapsed: collapsed() }}>▸</span>
+            <FolderIcon />
             <span class="folder-name">{group.name}</span>
             <span class="file-stats"><span class="addition">+{group.stats.additions}</span><span class="deletion">−{group.stats.deletions}</span></span>
           </button>
@@ -97,6 +100,7 @@ export const ChangesSidebar: Component = () => {
                   <span class="review-dot" classList={{ viewed: reviewStore.viewedFiles().has(file.id) }} aria-label={reviewStore.viewedFiles().has(file.id) ? "Viewed" : "Not viewed"}>
                     {reviewStore.viewedFiles().has(file.id) ? "✓" : ""}
                   </span>
+                  <FileIcon class={`status-${file.status}`} />
                   <span class="file-path">{file.path}</span>
                   <span class="file-stats"><span class="addition">+{file.additions}</span><span class="deletion">−{file.deletions}</span></span>
                 </button>
