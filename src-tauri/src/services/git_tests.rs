@@ -50,7 +50,9 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
         .switch_branch("feature")
         .expect("switch local branch");
     assert_eq!(switched.current_branch, "feature");
-    let files = service.changed_files(&request).expect("load changed files");
+    let files = service
+        .changed_files(&request, &[])
+        .expect("load changed files");
 
     assert_eq!(files.len(), 3);
     assert!(files.iter().all(|file| !file.id.is_empty()));
@@ -148,7 +150,105 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
     );
     assert_eq!(deleted.new_content, None);
 
+    run_git(&root, &["add", "-u", "--", "tracked.txt"]);
+    let staged = service
+        .file_diff_payload(&FileDiffRequest {
+            repository: RepositoryRequest {
+                repository_path: root.display().to_string(),
+                source_kind: SourceKind::WorkingTree,
+                base: None,
+                head: None,
+                context_lines: Some(3),
+                full_file: false,
+            },
+            file_path: "tracked.txt".into(),
+        })
+        .expect("load staged deletion");
+    assert!(staged.diff.contains("-before"));
+
     fs::remove_dir_all(&root).expect("remove repository fixture");
+}
+
+#[test]
+fn opens_unborn_repository_with_distinct_unicode_and_literal_paths() {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!("diffslinger-unborn-{nonce}"));
+    fs::create_dir_all(root.join("src")).unwrap();
+    run_git(&root, &["init"]);
+    fs::write(root.join("src/新[1].txt"), "staged\n").unwrap();
+    fs::write(
+        root.join("src-新[1].txt"),
+        [0xff, 0xfe, 0x87, 0x65, 0x0a, 0x00],
+    )
+    .unwrap();
+    run_git(
+        &root,
+        &["--literal-pathspecs", "add", "--", "src/新[1].txt"],
+    );
+    let git = GitService::new(&root).unwrap();
+    let request = RepositoryRequest {
+        repository_path: root.display().to_string(),
+        source_kind: SourceKind::WorkingTree,
+        base: None,
+        head: None,
+        context_lines: None,
+        full_file: false,
+    };
+    assert!(git.recent_commits(10).unwrap().is_empty());
+    assert!(git.workspace_summary().unwrap().head_hash.is_empty());
+    let files = git.changed_files(&request, &[]).unwrap();
+    assert_eq!(files.len(), 2);
+    assert_ne!(files[0].id, files[1].id);
+    for (path, text) in [("src/新[1].txt", "+staged"), ("src-新[1].txt", "+文")] {
+        assert!(files.iter().any(|f| f.path == path && f.additions == 1));
+        let payload = git
+            .file_diff_payload(&FileDiffRequest {
+                repository: request.clone(),
+                file_path: path.into(),
+            })
+            .unwrap();
+        assert!(payload.diff.contains(text));
+    }
+    run_git(
+        &root,
+        &["--literal-pathspecs", "add", "--", "src-新[1].txt"],
+    );
+    let staged = git
+        .file_diff_payload(&FileDiffRequest {
+            repository: request.clone(),
+            file_path: "src-新[1].txt".into(),
+        })
+        .unwrap();
+    assert!(staged.diff.contains("+文"));
+    run_git(
+        &root,
+        &[
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@localhost",
+            "commit",
+            "-m",
+            "initial",
+        ],
+    );
+    fs::write(
+        root.join("src-新[1].txt"),
+        [0xfe, 0xff, 0x65, 0xb0, 0x00, 0x0a],
+    )
+    .unwrap();
+    let changed = git
+        .file_diff_payload(&FileDiffRequest {
+            repository: request,
+            file_path: "src-新[1].txt".into(),
+        })
+        .unwrap();
+    assert!(changed.diff.contains("-文"));
+    assert!(changed.diff.contains("+新"));
+    fs::remove_dir_all(root).unwrap();
 }
 
 fn run_git(root: &Path, args: &[&str]) {

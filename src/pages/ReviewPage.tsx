@@ -1,5 +1,5 @@
 import type { Component } from "solid-js";
-import { createSignal, Show } from "solid-js";
+import { createSignal, Match, Show, Switch } from "solid-js";
 import { ChangesSidebar } from "../components/sidebar/ChangesSidebar";
 import { DiffToolbar } from "../components/diff/DiffToolbar";
 import { DiffViewer } from "../components/diff/DiffViewer";
@@ -30,10 +30,32 @@ export const ReviewPage: Component = () => {
         <SidebarResizeHandle width={sidebarWidth()} onWidthChange={resizeSidebar} />
       </Show>
       <section class="diff-workspace">
-        <Show when={reviewStore.files.length > 0} fallback={<div class="empty-review"><strong>{reviewStore.repositoryPath() ? reviewStore.source.label : "Open a repository"}</strong><span>{reviewStore.repositoryPath() ? reviewStore.source.description : "Choose a repository from changes sidebar."}</span></div>}>
-          <DiffToolbar />
-          <DiffViewer />
+        <Show when={reviewStore.files.length}>
+          <div>
+            <DiffToolbar />
+            <Show when={reviewStore.rows.length && reviewStore.error()}>
+              <div class="repository-error" role="alert">{reviewStore.error()}</div>
+            </Show>
+          </div>
         </Show>
+        <Switch fallback={<DiffViewer />}>
+          <Match when={reviewStore.error() && !reviewStore.rows.length}>
+            <div class="review-message" role="alert">{reviewStore.error()}</div>
+          </Match>
+          <Match when={reviewStore.loading() && !reviewStore.rows.length}>
+            <div class="review-message" role="status">Loading changes…</div>
+          </Match>
+          <Match when={!reviewStore.files.length}>
+            <div class="empty-review">
+              <strong>{reviewStore.repositoryPath() ? reviewStore.source.label : "Open a repository"}</strong>
+              <span>{!reviewStore.repositoryPath() ? "Choose a repository in the changes sidebar." :
+                reviewStore.sourceKind() === "working-tree" ? "Working tree is clean." : reviewStore.source.description}</span>
+            </div>
+          </Match>
+          <Match when={!reviewStore.rows.length}>
+            <div class="review-message" role="status">No diff lines to display for this file.</div>
+          </Match>
+        </Switch>
       </section>
       <Show when={pocketStore.panelOpen()}><ThreadRail /></Show>
       <Show when={pocketStore.workspaceOpen()}><AIWorkspace /></Show>

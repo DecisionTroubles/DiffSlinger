@@ -98,9 +98,20 @@ pub struct StepSummary {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileDiffPayload {
+    pub preview_kind: PreviewKind,
     pub diff: String,
     pub old_content: Option<String>,
     pub new_content: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PreviewKind {
+    Patch,
+    Binary,
+    UnsupportedEncoding,
+    TooLarge,
+    EncodingChange,
 }
 
 #[derive(Debug, Deserialize)]

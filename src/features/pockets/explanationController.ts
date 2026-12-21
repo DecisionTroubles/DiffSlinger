@@ -11,7 +11,7 @@ export async function explainPocket(pocketId: string): Promise<void> {
     return;
   }
   const pocket = pocketStore.pockets().find((item) => item.id === pocketId);
-  const repositoryPath = reviewStore.repositoryPath();
+  const repositoryPath = pocket?.repositoryPath ?? reviewStore.repositoryPath();
   if (!pocket || !repositoryPath) return;
 
   const pendingId = pocketStore.addMessage(pocketId, "assistant", "Codex is reading this diff…");
@@ -46,7 +46,7 @@ function buildPrompt(pocket: Pocket): string {
     "Use clean Markdown with short headings, bullets, and fenced code only when useful.",
     "For a file explanation cover: what changed, important behavior flow, risks or edge cases, and test impact. Omit empty sections.",
     "You have read-only repository access. Do not modify files. Use repository context only when needed.",
-    `Review source: ${reviewStore.source.label}`,
+    `Review source: ${pocket.sourceLabel ?? pocket.sourceId}`,
     `Review source id: ${pocket.sourceId}`,
     `File: ${pocket.filePath ?? reviewStore.files.find((file) => file.id === pocket.anchor.fileId)?.path ?? pocket.anchor.fileId}`,
     pocket.scope === "file" ? "Scope: whole file diff" : `Anchored lines: ${pocket.anchor.startLine}-${pocket.anchor.endLine}`,

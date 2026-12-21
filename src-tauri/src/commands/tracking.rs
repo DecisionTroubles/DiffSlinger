@@ -28,12 +28,15 @@ pub async fn start_repository_tracking(
 #[tauri::command(rename_all = "camelCase")]
 pub async fn capture_repository_step(
     repository_path: String,
+    paths: Option<Vec<String>>,
     state: State<'_, StepTrackerState>,
 ) -> Result<Option<StepSummary>, AppError> {
     let tracker = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || tracker.capture(&repository_path))
-        .await
-        .map_err(|error| AppError::Git(error.to_string()))?
+    tauri::async_runtime::spawn_blocking(move || {
+        tracker.capture(&repository_path, paths.as_deref())
+    })
+    .await
+    .map_err(|error| AppError::Git(error.to_string()))?
 }
 
 #[tauri::command(rename_all = "camelCase")]

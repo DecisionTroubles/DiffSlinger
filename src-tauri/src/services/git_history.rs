@@ -5,9 +5,13 @@ use crate::error::AppError;
 use crate::services::hidden_process::hidden_command;
 
 pub fn recent_commits(repository: &Path, limit: u16) -> Result<Vec<CommitSummary>, AppError> {
+    if resolve_ref(repository, "HEAD")?.is_none() {
+        return Ok(Vec::new());
+    }
     let output = hidden_command("git")
         .args([
             "log",
+            "--encoding=UTF-8",
             &format!("--max-count={}", limit.clamp(1, 200)),
             "--date=short",
             "--decorate=short",
@@ -23,19 +27,33 @@ pub fn recent_commits(repository: &Path, limit: u16) -> Result<Vec<CommitSummary
     Ok(parse_commits(&String::from_utf8_lossy(&output.stdout)))
 }
 
-pub fn commit_parent_or_empty(repository: &Path, head: &str) -> String {
-    const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-    let reference = format!("{head}^");
-    hidden_command("git")
-        .args(["rev-parse", "--verify", &reference])
+fn resolve_ref(repository: &Path, reference: &str) -> Result<Option<String>, AppError> {
+    let output = hidden_command("git")
+        .args([
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            reference,
+        ])
         .current_dir(repository)
-        .output()
-        .ok()
-        .filter(|value| value.status.success())
-        .and_then(|value| String::from_utf8(value.stdout).ok())
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| EMPTY_TREE.to_owned())
+        .output()?;
+    match output.status.code() {
+        Some(0) => Ok(Some(
+            String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        )),
+        Some(1) => Ok(None),
+        _ => Err(AppError::Git(
+            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        )),
+    }
+}
+
+pub fn ref_or_empty_tree(repository: &Path, reference: &str) -> Result<String, AppError> {
+    match resolve_ref(repository, reference)? {
+        Some(hash) => Ok(hash),
+        None => run_git(repository, &["hash-object", "-t", "tree", "--stdin"]),
+    }
 }
 
 fn parse_commits(output: &str) -> Vec<CommitSummary> {
@@ -67,7 +85,8 @@ fn parse_commits(output: &str) -> Vec<CommitSummary> {
 
 pub fn workspace_summary(repository: &Path) -> Result<GitWorkspaceSummary, AppError> {
     let current_branch = run_git(repository, &["branch", "--show-current"])?;
-    let head_hash = run_git(repository, &["rev-parse", "--short=12", "HEAD"])?;
+    let head_hash =
+        run_git_optional(repository, &["rev-parse", "--short=12", "HEAD"]).unwrap_or_default();
     let upstream = run_git_optional(
         repository,
         &[

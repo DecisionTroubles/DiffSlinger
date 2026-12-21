@@ -1,6 +1,6 @@
-import type { Component } from "solid-js";
-import { createEffect, onMount, Show } from "solid-js";
-import { HashRouter, Route } from "@solidjs/router";
+import type { Component, ParentComponent } from "solid-js";
+import { createEffect, lazy, onMount, Show } from "solid-js";
+import { HashRouter, Route, useLocation } from "@solidjs/router";
 import { AppHeader } from "../components/shell/AppHeader";
 import { ReviewPage } from "../pages/ReviewPage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -11,6 +11,22 @@ import { repositoryHistoryStore } from "../features/repositories/repositoryHisto
 import { openRepository } from "../features/review/repositoryController";
 import { ProviderSetup } from "../components/settings/ProviderSetup";
 import { trackRepository } from "../features/review/liveReviewController";
+
+const UnderstandPage = lazy(() => import("../pages/UnderstandPage"));
+
+const Shell: ParentComponent = (props) => {
+  const location = useLocation();
+  return (
+    <div class="app-shell" style={{ "--font-size": `${settingsStore.settings().fontSize}px` }}>
+      <GlobalShortcuts />
+      <AppHeader />
+      {props.children}
+      <Show when={location.pathname !== "/understand" && settingsStore.settings().aiProvider === null}>
+        <ProviderSetup />
+      </Show>
+    </div>
+  );
+};
 
 export const App: Component = () => {
   createEffect(() => reviewStore.setDiffMode(settingsStore.settings().defaultDiffMode));
@@ -27,8 +43,9 @@ export const App: Component = () => {
     if (recent && "__TAURI_INTERNALS__" in window) void openRepository(recent.path);
   });
   return (
-    <HashRouter root={(props) => <div class="app-shell" style={{ "--font-size": `${settingsStore.settings().fontSize}px` }}><GlobalShortcuts /><AppHeader />{props.children}<Show when={settingsStore.settings().aiProvider === null}><ProviderSetup /></Show></div>}>
+    <HashRouter root={Shell}>
       <Route path="/" component={ReviewPage} />
+      <Route path="/understand" component={UnderstandPage} />
       <Route path="/settings" component={SettingsPage} />
     </HashRouter>
   );

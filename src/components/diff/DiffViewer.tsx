@@ -1,3 +1,5 @@
+import { splitDiffRows } from "../../lib/splitDiffRows";
+import type { DiffRow as Row } from "../../domain/review";
 import type { Component } from "solid-js";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createVirtualizer } from "@tanstack/solid-virtual";
@@ -21,8 +23,10 @@ export const DiffViewer: Component = () => {
   const [scrollElement, setScrollElement] = createSignal<HTMLDivElement>();
   const [selection, setSelection] = createSignal<RowSelection | null>(null);
   const rows = () => reviewStore.rows;
+  const split = createMemo(() => reviewStore.diffMode() === "split" ? splitDiffRows(rows()) : null);
+  const visibleCount = () => split()?.length ?? rows().length;
   const fileStatus = () => reviewStore.selectedFile()?.status ?? "modified";
-  const documentKey = () => `${reviewStore.source.id}:${reviewStore.selectedFileId()}`;
+  const documentKey = () => `${reviewStore.repositoryPath()}:${reviewStore.source.id}:${reviewStore.selectedFileId()}:${reviewStore.diffMode()}`;
   const viewportController = createDiffViewportController(
     (callback) => window.requestAnimationFrame(callback),
     (frame) => window.cancelAnimationFrame(frame),
@@ -34,10 +38,10 @@ export const DiffViewer: Component = () => {
   });
 
   const virtualizer = createVirtualizer({
-    get count() { return rows().length; },
+    get count() { return visibleCount(); },
     getScrollElement: () => scrollElement() ?? null,
     estimateSize: () => diffRowHeight(settingsStore.settings().fontSize),
-    getItemKey: (index) => `${documentKey()}:${reviewStore.rowsRevision()}:${rows()[index]?.id ?? index}`,
+    getItemKey: (index) => `${documentKey()}:${reviewStore.rowsRevision()}:${index}`,
     initialRect: { width: 1200, height: 800 },
     overscan: 16,
   });
@@ -54,7 +58,7 @@ export const DiffViewer: Component = () => {
     viewportController.sync({
       documentKey: documentKey(),
       revision: reviewStore.rowsRevision(),
-      rowCount: rows().length,
+      rowCount: visibleCount(),
       targetIndex: initialDiffRowIndex(rows(), status),
       alignment: status === "added" ? "start" : "center",
     }, {
@@ -83,8 +87,8 @@ export const DiffViewer: Component = () => {
   const contentWidth = createMemo(() => {
     const longestLine = rows().reduce((longest, row) => Math.max(longest, row.content.replace(/\t/g, "    ").length), 0);
     const codeWidth = longestLine * settingsStore.settings().fontSize * 0.62;
-    if (reviewStore.diffMode() === "split") return Math.max(760, (codeWidth + 72) * 2);
-    return Math.max(760, codeWidth + (fileStatus() === "modified" ? 124 : 78));
+    if (reviewStore.diffMode() === "split") return (codeWidth + 80) * 2;
+    return codeWidth + (fileStatus() === "modified" ? 124 : 80);
   });
 
   function captureSelection(): RowSelection | null {
@@ -127,8 +131,8 @@ export const DiffViewer: Component = () => {
       fileId: reviewStore.selectedFileId(),
       startRowId: start.id,
       endRowId: end.id,
-      startLine: lineValues.length ? Math.min(...lineValues) : 0,
-      endLine: lineValues.length ? Math.max(...lineValues) : 0,
+      startLine: lineValues.length ? lineValues.reduce((a, b) => Math.min(a, b)) : 0,
+      endLine: lineValues.reduce((a, b) => Math.max(a, b), 0),
       hunkId: start.hunkId,
     };
     const scope = value ? "selection" : "file";
@@ -175,42 +179,43 @@ export const DiffViewer: Component = () => {
     }).join("\n");
   }
 
+  function renderRow(value: Row, side?: "old" | "new") {
+    return (
+      <DiffRow
+        row={value}
+        side={side}
+        pockets={side === "old" && value.kind !== "deletion" ? [] : pocketStore.pockets().filter((pocket) =>
+          pocket.sourceId === reviewStore.source.id
+          && pocket.anchor.fileId === reviewStore.selectedFileId()
+          && (pocket.scope ?? "selection") === "selection"
+          && pocket.anchor.endRowId === value.id,
+        )}
+        oldTokens={value.oldLine ? syntaxStore.oldLines()[value.oldLine - 1] : undefined}
+        newTokens={value.newLine ? syntaxStore.newLines()[value.newLine - 1] : undefined}
+        selected={selectedIds().has(value.id)}
+        changedRanges={intralineRanges().get(value.id) ?? []}
+        onPocketClick={pocketStore.openPocket}
+      />
+    );
+  }
+
   return (
     <div class={`diff-viewport highlight-${settingsStore.settings().diffHighlightMode} file-${fileStatus()}`} ref={setScrollElement} onMouseUp={selectNativeRows}>
       <div class="virtual-diff" style={{ height: `${virtualizer.getTotalSize()}px`, "min-width": `${contentWidth()}px` }}>
         <For each={virtualizer.getVirtualItems()}>
           {(virtualRow) => {
-            const row = () => rows()[virtualRow.index];
+            const pair = () => split()?.[virtualRow.index];
             return (
-              <Show when={row()}>
-                {(currentRow) => {
-                  const value = currentRow();
-                  return (
-                    <div
-                      class="virtual-row"
-                      style={{ transform: `translateY(${virtualRow.start}px)` }}
-                      data-index={virtualRow.index}
-                      ref={(element) => virtualizer.measureElement(element)}
-                    >
-                      <DiffRow
-                        row={value}
-                        mode={reviewStore.diffMode()}
-                        pockets={pocketStore.pockets().filter((pocket) =>
-                          pocket.sourceId === reviewStore.source.id
-                          && pocket.anchor.fileId === reviewStore.selectedFileId()
-                          && (pocket.scope ?? "selection") === "selection"
-                          && pocket.anchor.endRowId === value.id,
-                        )}
-                        oldTokens={value.oldLine ? syntaxStore.oldLines()[value.oldLine - 1] : undefined}
-                        newTokens={value.newLine ? syntaxStore.newLines()[value.newLine - 1] : undefined}
-                        selected={selectedIds().has(value.id)}
-                        changedRanges={intralineRanges().get(value.id) ?? []}
-                        onPocketClick={pocketStore.openPocket}
-                      />
-                    </div>
-                  );
-                }}
-              </Show>
+              <div class="virtual-row" classList={{ "split-pair": Boolean(split()) }}
+                style={{ transform: `translateY(${virtualRow.start}px)` }}
+                data-index={virtualRow.index} ref={(element) => virtualizer.measureElement(element)}>
+                <Show when={pair()} keyed fallback={<Show when={rows()[virtualRow.index]} keyed>{row => renderRow(row)}</Show>}>
+                  {({ old, next }) => <>
+                    <Show when={old} keyed fallback={<div />}>{row => renderRow(row, "old")}</Show>
+                    <Show when={next} keyed fallback={<div />}>{row => renderRow(row, "new")}</Show>
+                  </>}
+                </Show>
+              </div>
             );
           }}
         </For>

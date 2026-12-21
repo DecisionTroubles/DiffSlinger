@@ -6,9 +6,13 @@ use crate::error::AppError;
 use crate::services::git::GitService;
 
 #[tauri::command]
-pub async fn inspect_repository(request: RepositoryRequest) -> Result<Vec<ChangedFile>, AppError> {
+pub async fn inspect_repository(
+    request: RepositoryRequest,
+    changed_paths: Option<Vec<String>>,
+) -> Result<Vec<ChangedFile>, AppError> {
     tauri::async_runtime::spawn_blocking(move || {
-        GitService::new(&request.repository_path)?.changed_files(&request)
+        GitService::new(&request.repository_path)?
+            .changed_files(&request, changed_paths.as_deref().unwrap_or_default())
     })
     .await
     .map_err(|error| AppError::Git(error.to_string()))?

@@ -15,6 +15,10 @@ pub enum AppError {
     Codex(String),
     #[error("repository watcher failed: {0}")]
     Watch(String),
+    #[error("knowledge catalog: {0}")]
+    Knowledge(String),
+    #[error("knowledge database: {0}")]
+    KnowledgeDatabase(#[from] rusqlite::Error),
     #[error("filesystem error: {0}")]
     Io(#[from] std::io::Error),
 }

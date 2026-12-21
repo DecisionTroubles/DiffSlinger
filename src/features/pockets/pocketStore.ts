@@ -88,7 +88,10 @@ function updateMessage(pocketId: string, messageId: string, content: string) {
 function readPockets(): Pocket[] {
   try {
     const saved = localStorage.getItem(storageKey);
-    return saved ? JSON.parse(saved) as Pocket[] : [];
+    const entries: Pocket[] = saved ? JSON.parse(saved) : [];
+    return entries.map((pocket) => pocket.filePath
+      ? { ...pocket, anchor: { ...pocket.anchor, fileId: pocket.filePath } }
+      : pocket);
   } catch {
     return [];
   }

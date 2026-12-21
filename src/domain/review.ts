@@ -1,11 +1,13 @@
 export type SourceKind = "agent-step" | "commit" | "pull-request" | "working-tree";
 export type DiffMode = "unified" | "split";
-export type DiffRowKind = "context" | "addition" | "deletion" | "hunk";
+export type DiffRowKind = "context" | "addition" | "deletion" | "hunk" | "metadata";
 export type FileStatus = "added" | "modified" | "deleted";
 
 export interface ReviewSource {
   id: string;
   kind: SourceKind;
+  base?: string;
+  head?: string;
   label: string;
   description: string;
   filesChanged: number;

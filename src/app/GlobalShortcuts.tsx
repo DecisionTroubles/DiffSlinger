@@ -1,5 +1,6 @@
 import type { Component } from "solid-js";
 import { onCleanup, onMount } from "solid-js";
+import { useLocation } from "@solidjs/router";
 import { eventMatchesHotkey } from "../lib/hotkeys";
 import { reviewStore } from "../features/review/reviewStore";
 import { pocketStore } from "../features/pockets/pocketStore";
@@ -8,8 +9,10 @@ import { chooseRepository, moveReviewFile, openCommitHistory, selectReviewSource
 import { cycleSourceKind } from "../domain/reviewSources";
 
 export const GlobalShortcuts: Component = () => {
+  const location = useLocation();
   onMount(() => {
     const handleKeydown = (event: KeyboardEvent) => {
+      if (location.pathname !== "/" || document.querySelector("dialog[open]")) return;
       if (event.ctrlKey && event.key === "Tab") {
         event.preventDefault();
         void selectReviewSource(cycleSourceKind(reviewStore.sourceKind(), event.shiftKey ? -1 : 1));

@@ -1,14 +1,17 @@
 import type { Component } from "solid-js";
 import { A, useLocation } from "@solidjs/router";
-import { For, Show } from "solid-js";
+import { createSignal, For, lazy, Show } from "solid-js";
 import { sourceTabs } from "../../domain/reviewSources";
 import { reviewStore } from "../../features/review/reviewStore";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { IconButton } from "../common/IconButton";
 import { selectReviewSource } from "../../features/review/repositoryController";
 
+const WalkthroughWorkspace = lazy(() => import("../walkthroughs/WalkthroughWorkspace"));
+
 export const AppHeader: Component = () => {
   const location = useLocation();
+  const [walkthroughOpen, setWalkthroughOpen] = createSignal(false);
 
   return (
     <header class="app-header">
@@ -24,7 +27,7 @@ export const AppHeader: Component = () => {
         <A class="brand" href="/">DiffSlinger</A>
       </div>
 
-      <Show when={location.pathname === "/"} fallback={<div class="route-title">Settings</div>}>
+      <Show when={location.pathname === "/"} fallback={<div class="route-title">{location.pathname === "/settings" ? "Settings" : "Understand"}</div>}>
         <nav class="source-tabs" aria-label="Review source">
           <For each={sourceTabs}>
             {(tab) => (
@@ -41,7 +44,18 @@ export const AppHeader: Component = () => {
       </Show>
 
       <div class="header-actions">
+        <Show when={location.pathname !== "/settings"}>
+          <A class="icon-link" href={location.pathname === "/understand" ? "/" : "/understand"}>
+            {location.pathname === "/understand" ? "Review" : "Understand"}
+          </A>
+        </Show>
         <Show when={location.pathname === "/"}>
+          <button class="walkthrough-launch" type="button" aria-haspopup="dialog" onClick={() => setWalkthroughOpen(true)}>
+            Walkthroughs
+          </button>
+          <Show when={walkthroughOpen()}>
+            <WalkthroughWorkspace onClose={() => setWalkthroughOpen(false)} />
+          </Show>
           <IconButton
             icon="pockets"
             label="Toggle file threads"

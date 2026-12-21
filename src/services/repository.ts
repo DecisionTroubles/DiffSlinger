@@ -10,11 +10,12 @@ interface InspectRepositoryRequest {
   fullFile?: boolean;
 }
 
-export async function inspectRepository(request: InspectRepositoryRequest): Promise<ChangedFile[]> {
-  return invoke<ChangedFile[]>("inspect_repository", { request });
+export async function inspectRepository(request: InspectRepositoryRequest, changedPaths?: readonly string[]): Promise<ChangedFile[]> {
+  return invoke<ChangedFile[]>("inspect_repository", { request, changedPaths });
 }
 
 export interface FileDiffPayload {
+  previewKind: "patch" | "binary" | "unsupported-encoding" | "too-large" | "encoding-change";
   diff: string;
   oldContent: string | null;
   newContent: string | null;
@@ -44,8 +45,8 @@ export async function startRepositoryTracking(repositoryPath: string): Promise<S
   return invoke<StepSummary[]>("start_repository_tracking", { repositoryPath });
 }
 
-export async function captureRepositoryStep(repositoryPath: string): Promise<StepSummary | null> {
-  return invoke<StepSummary | null>("capture_repository_step", { repositoryPath });
+export async function captureRepositoryStep(repositoryPath: string, paths: string[] | null): Promise<StepSummary | null> {
+  return invoke<StepSummary | null>("capture_repository_step", { repositoryPath, paths });
 }
 
 export async function listRepositorySteps(repositoryPath: string): Promise<StepSummary[]> {

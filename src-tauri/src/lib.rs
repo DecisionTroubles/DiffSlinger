@@ -11,6 +11,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::explanation::explain_with_codex,
+            commands::knowledge::search_ideas,
+            commands::knowledge::get_occurrence,
+            commands::knowledge::get_evidence,
             commands::repository::inspect_repository,
             commands::repository::load_file_diff,
             commands::repository::list_commits,

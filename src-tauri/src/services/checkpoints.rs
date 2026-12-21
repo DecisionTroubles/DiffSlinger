@@ -1,6 +1,6 @@
+use crate::services::temporary_directory::TemporaryDirectory;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -8,90 +8,104 @@ use crate::domain::repository::StepSummary;
 use crate::error::AppError;
 use crate::services::hidden_process::hidden_command;
 
-static TEMP_INDEX_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+type TrackerSlot = Arc<Mutex<Option<RepositoryTracker>>>;
 
 #[derive(Clone, Default)]
 pub struct StepTrackerState {
-    trackers: Arc<Mutex<HashMap<PathBuf, RepositoryTracker>>>,
+    trackers: Arc<Mutex<HashMap<PathBuf, TrackerSlot>>>,
 }
 
 struct RepositoryTracker {
-    last_commit: String,
+    last: Snapshot,
     steps: Vec<StepSummary>,
 }
 
+struct Snapshot {
+    commit: String,
+    tree: String,
+}
+
 impl StepTrackerState {
-    pub fn start(&self, repository_path: &str) -> Result<Vec<StepSummary>, AppError> {
-        let repository = canonical_repository(repository_path)?;
-        let already_tracking = self
-            .trackers
-            .lock()
-            .map_err(|_| AppError::Git("step tracker lock poisoned".to_owned()))?
-            .contains_key(&repository);
-        if already_tracking {
-            let _ = self.capture(repository_path)?;
-            return self.list(repository_path);
+    fn slot(&self, repository: &Path) -> Result<TrackerSlot, AppError> {
+        let mut trackers = self.trackers.lock().map_err(lock_error)?;
+        Ok(trackers.entry(repository.to_owned()).or_default().clone())
+    }
+
+    pub fn start(&self, path: &str) -> Result<Vec<StepSummary>, AppError> {
+        let repository = canonical_repository(path)?;
+        let slot = self.slot(&repository)?;
+        let mut guard = slot.lock().map_err(lock_error)?;
+        if let Some(tracker) = guard.as_mut() {
+            tracker.capture(&repository, None)?;
+            return Ok(tracker.steps.clone());
         }
-        let baseline = capture_snapshot(&repository, None, "DiffSlinger baseline")?;
-        self.trackers
-            .lock()
-            .map_err(|_| AppError::Git("step tracker lock poisoned".to_owned()))?
-            .insert(
-                repository,
-                RepositoryTracker {
-                    last_commit: baseline,
-                    steps: Vec::new(),
-                },
-            );
+        let last = capture_snapshot(&repository, None, "DiffSlinger baseline", None)?
+            .ok_or_else(|| AppError::Git("missing baseline snapshot".into()))?;
+        *guard = Some(RepositoryTracker {
+            last,
+            steps: Vec::new(),
+        });
         Ok(Vec::new())
     }
 
-    pub fn capture(&self, repository_path: &str) -> Result<Option<StepSummary>, AppError> {
-        let repository = canonical_repository(repository_path)?;
-        let mut trackers = self
-            .trackers
-            .lock()
-            .map_err(|_| AppError::Git("step tracker lock poisoned".to_owned()))?;
-        let tracker = trackers
-            .get_mut(&repository)
-            .ok_or_else(|| AppError::Git("step tracker is not initialized".to_owned()))?;
-        let next_sequence = tracker.steps.len() as u64 + 1;
-        let next_commit = capture_snapshot(
-            &repository,
-            Some(&tracker.last_commit),
-            &format!("DiffSlinger step {next_sequence}"),
-        )?;
-        let files = diff_files(&repository, &tracker.last_commit, &next_commit)?;
-        if files.is_empty() {
-            return Ok(None);
-        }
-        let additions = files.iter().map(|file| file.0).sum();
-        let deletions = files.iter().map(|file| file.1).sum();
-        let step = StepSummary {
-            id: next_commit.clone(),
-            sequence: next_sequence,
-            base: tracker.last_commit.clone(),
-            head: next_commit.clone(),
-            created_at: now_millis(),
-            files_changed: files.len(),
-            additions,
-            deletions,
-        };
-        tracker.last_commit = next_commit;
-        tracker.steps.push(step.clone());
-        Ok(Some(step))
+    pub fn capture(
+        &self,
+        path: &str,
+        paths: Option<&[String]>,
+    ) -> Result<Option<StepSummary>, AppError> {
+        let repository = canonical_repository(path)?;
+        let slot = self.slot(&repository)?;
+        let mut guard = slot.lock().map_err(lock_error)?;
+        guard
+            .as_mut()
+            .ok_or_else(|| AppError::Git("step tracker is not initialized".into()))?
+            .capture(&repository, paths)
     }
 
-    pub fn list(&self, repository_path: &str) -> Result<Vec<StepSummary>, AppError> {
-        let repository = canonical_repository(repository_path)?;
-        let trackers = self
-            .trackers
-            .lock()
-            .map_err(|_| AppError::Git("step tracker lock poisoned".to_owned()))?;
-        Ok(trackers
-            .get(&repository)
+    pub fn list(&self, path: &str) -> Result<Vec<StepSummary>, AppError> {
+        let slot = self.slot(&canonical_repository(path)?)?;
+        let guard = slot.lock().map_err(lock_error)?;
+        Ok(guard
+            .as_ref()
             .map(|tracker| tracker.steps.clone())
             .unwrap_or_default())
+    }
+}
+
+fn lock_error<T>(_: std::sync::PoisonError<T>) -> AppError {
+    AppError::Git("step tracker lock poisoned".into())
+}
+
+impl RepositoryTracker {
+    fn capture(
+        &mut self,
+        repository: &Path,
+        paths: Option<&[String]>,
+    ) -> Result<Option<StepSummary>, AppError> {
+        let sequence = self.steps.len() as u64 + 1;
+        let Some(next) = capture_snapshot(
+            repository,
+            Some(&self.last),
+            &format!("DiffSlinger step {sequence}"),
+            paths,
+        )?
+        else {
+            return Ok(None);
+        };
+        let files = diff_files(repository, &self.last.commit, &next.commit)?;
+        let step = StepSummary {
+            id: next.commit.clone(),
+            sequence,
+            base: self.last.commit.clone(),
+            head: next.commit.clone(),
+            created_at: now_millis(),
+            files_changed: files.len(),
+            additions: files.iter().map(|file| file.0).sum(),
+            deletions: files.iter().map(|file| file.1).sum(),
+        };
+        self.last = next;
+        self.steps.push(step.clone());
+        Ok(Some(step))
     }
 }
 
@@ -105,35 +119,92 @@ fn canonical_repository(repository_path: &str) -> Result<PathBuf, AppError> {
 
 fn capture_snapshot(
     repository: &Path,
-    parent: Option<&str>,
+    parent: Option<&Snapshot>,
     message: &str,
-) -> Result<String, AppError> {
-    let index_path = std::env::temp_dir().join(format!(
-        "diffslinger-index-{}-{}",
-        std::process::id(),
-        TEMP_INDEX_SEQUENCE.fetch_add(1, Ordering::Relaxed)
-    ));
+    paths: Option<&[String]>,
+) -> Result<Option<Snapshot>, AppError> {
+    let scratch = TemporaryDirectory::create()?;
+    let index_path = scratch.0.join("index");
     let index_value = index_path.to_string_lossy().into_owned();
-    let head = parent.map(str::to_owned).or_else(|| git_head(repository));
+    let head = parent
+        .map(|snapshot| snapshot.commit.clone())
+        .or_else(|| git_head(repository));
 
-    let result = (|| {
-        if let Some(reference) = &head {
-            run_git(repository, &["read-tree", reference], Some(&index_value))?;
-        } else {
-            run_git(repository, &["read-tree", "--empty"], Some(&index_value))?;
+    if let Some(reference) = &head {
+        run_git(repository, &["read-tree", reference], Some(&index_value))?;
+    } else {
+        run_git(repository, &["read-tree", "--empty"], Some(&index_value))?;
+    }
+    // Fast path for normal watcher batches. Git expands directory events and filters
+    // ignored paths against the private index, including paths deleted since the last step.
+    if let Some(paths) =
+        paths.filter(|paths| paths.iter().map(|p| p.len() + 3).sum::<usize>() < 12_000)
+    {
+        if paths.is_empty() {
+            return Ok(None);
         }
+        let mut args = vec![
+            "--literal-pathspecs",
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+        ];
+        for path in paths {
+            if path.is_empty()
+                || !Path::new(path)
+                    .components()
+                    .all(|p| matches!(p, std::path::Component::Normal(_)))
+            {
+                return Err(AppError::PathOutsideRepository(path.clone()));
+            }
+            args.push(path);
+        }
+        let listed = hidden_command("git")
+            .current_dir(repository)
+            .env("GIT_INDEX_FILE", &index_value)
+            .args(args)
+            .output()?;
+        if !listed.status.success() {
+            return Err(AppError::Git(
+                String::from_utf8_lossy(&listed.stderr).trim().into(),
+            ));
+        }
+        if listed.stdout.is_empty() {
+            return Ok(None);
+        }
+        let names = index_path.with_extension("paths");
+        std::fs::write(&names, listed.stdout)?;
+        let spec = format!("--pathspec-from-file={}", names.display());
+        let added = run_git(
+            repository,
+            &[
+                "--literal-pathspecs",
+                "add",
+                "-A",
+                "--pathspec-file-nul",
+                &spec,
+            ],
+            Some(&index_value),
+        );
+        added?;
+    } else {
         run_git(repository, &["add", "-A", "--", "."], Some(&index_value))?;
-        let tree = run_git(repository, &["write-tree"], Some(&index_value))?;
-        let mut args = vec!["commit-tree", tree.trim()];
-        if let Some(reference) = &head {
-            args.extend(["-p", reference]);
-        }
-        args.extend(["-m", message]);
-        run_git(repository, &args, None).map(|value| value.trim().to_owned())
-    })();
-
-    let _ = std::fs::remove_file(index_path);
-    result
+    }
+    let tree = run_git(repository, &["write-tree"], Some(&index_value))?;
+    let tree = tree.trim().to_owned();
+    if parent.is_some_and(|previous| previous.tree == tree) {
+        return Ok(None);
+    }
+    let mut args = vec!["commit-tree", tree.as_str()];
+    if let Some(reference) = &head {
+        args.extend(["-p", reference]);
+    }
+    args.extend(["-m", message]);
+    let commit = run_git(repository, &args, None)?.trim().to_owned();
+    Ok(Some(Snapshot { commit, tree }))
 }
 
 fn git_head(repository: &Path) -> Option<String> {
@@ -219,14 +290,17 @@ mod tests {
         fs::write(root.join("new.txt"), "new\n").expect("write new file");
 
         let step = tracker
-            .capture(&root.display().to_string())
+            .capture(
+                &root.display().to_string(),
+                Some(&["tracked.txt".into(), "new.txt".into()]),
+            )
             .expect("capture step")
             .expect("changed step");
         assert_eq!(step.sequence, 1);
         assert_eq!(step.files_changed, 2);
         assert!(
             tracker
-                .capture(&root.display().to_string())
+                .capture(&root.display().to_string(), None)
                 .expect("capture unchanged")
                 .is_none()
         );

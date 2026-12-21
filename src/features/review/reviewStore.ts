@@ -1,9 +1,8 @@
 import { batch, createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { ChangedFile, CommitSummary, DiffMode, DiffRow, GitWorkspaceSummary, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
+import type { ChangedFile, CommitSummary, DiffMode, DiffRow, GitWorkspaceSummary, ReviewSource, StepSummary } from "../../domain/review";
 import { emptySource } from "../../domain/reviewSources";
 
-const [sourceKind, setSourceKind] = createSignal<SourceKind>(emptySource.kind);
 const [selectedFileId, setSelectedFileId] = createSignal("");
 const [diffMode, setDiffMode] = createSignal<DiffMode>("unified");
 const [sidebarOpen, setSidebarOpen] = createSignal(true);
@@ -11,7 +10,6 @@ const [repositoryPath, setRepositoryPath] = createSignal<string | null>(null);
 const [loading, setLoading] = createSignal(false);
 const [error, setError] = createSignal<string | null>(null);
 const [viewedFiles, setViewedFiles] = createSignal(new Set<string>());
-const [selectedCommitHash, setSelectedCommitHash] = createSignal("");
 const [selectedStepId, setSelectedStepId] = createSignal("");
 const [historyOpen, setHistoryOpen] = createSignal(false);
 const [mapOpen, setMapOpen] = createSignal(false);
@@ -49,12 +47,19 @@ function moveFile(offset: number) {
 
 function loadReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows: DiffRow[], path: string) {
   batch(() => {
+    if (path !== repositoryPath()) {
+      setSteps([]);
+      setSelectedStepId("");
+      setCommits([]);
+      setGitWorkspace(null);
+      setHistoryOpen(false);
+    }
+    if (nextSource.kind === "agent-step") setSelectedStepId(nextSource.head ?? "");
     setSelectedFileId(nextFiles[0]?.id ?? "");
     setSource(reconcile(nextSource));
     setFiles(reconcile(nextFiles));
     replaceRows(nextRows);
     setRepositoryPath(path);
-    setSourceKind(nextSource.kind);
     setViewedFiles(new Set<string>());
   });
 }
@@ -63,7 +68,7 @@ function clearReview(nextSource: ReviewSource, path: string) {
   loadReview(nextSource, [], [], path);
 }
 
-function refreshReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows: DiffRow[], path: string) {
+function refreshReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows: DiffRow[] | undefined, path: string) {
   batch(() => {
     const nextSelected = nextFiles.some((file) => file.id === selectedFileId())
       ? selectedFileId()
@@ -71,7 +76,7 @@ function refreshReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextR
     setSelectedFileId(nextSelected);
     setSource(reconcile(nextSource));
     setFiles(reconcile(nextFiles));
-    replaceRows(nextRows);
+    if (nextRows) replaceRows(nextRows);
     setRepositoryPath(path);
   });
 }
@@ -81,8 +86,7 @@ export const reviewStore = {
   files,
   rows,
   rowsRevision,
-  sourceKind,
-  setSourceKind,
+  sourceKind: () => source.kind,
   selectedFileId,
   setSelectedFileId,
   selectedFile,
@@ -98,8 +102,7 @@ export const reviewStore = {
   viewedFiles,
   commits,
   setCommits: (nextCommits: CommitSummary[]) => setCommits(reconcile(nextCommits)),
-  selectedCommitHash,
-  setSelectedCommitHash,
+  selectedCommitHash: () => source.kind === "commit" ? source.head ?? "" : "",
   historyOpen,
   setHistoryOpen,
   mapOpen,

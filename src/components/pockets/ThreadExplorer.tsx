@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Pocket } from "../../domain/pocket";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { reviewStore } from "../../features/review/reviewStore";
-import { openRepository, selectCommit, selectReviewFile, selectReviewSource } from "../../features/review/repositoryController";
+import { openRepository, selectCommit, selectReviewFile, selectReviewSource, selectStep } from "../../features/review/repositoryController";
 import { IconButton } from "../common/IconButton";
 import { WorkspaceOverlay } from "../common/WorkspaceOverlay";
 
@@ -28,6 +28,10 @@ export const ThreadExplorer: Component = () => {
   async function openThread(pocket: Pocket) {
     if (pocket.repositoryPath && pocket.repositoryPath !== reviewStore.repositoryPath()) {
       await openRepository(pocket.repositoryPath);
+      if (reviewStore.repositoryPath() !== pocket.repositoryPath) {
+        pocketStore.openPocket(pocket.id);
+        return;
+      }
     }
     if (pocket.sourceId !== reviewStore.source.id) {
       if (pocket.sourceId.startsWith("commit:")) {
@@ -36,12 +40,12 @@ export const ThreadExplorer: Component = () => {
       } else if (pocket.sourceId.startsWith("working-tree:")) {
         await selectReviewSource("working-tree");
       } else if (pocket.sourceId.startsWith("agent-step:")) {
-        await selectReviewSource("agent-step");
+        await selectStep(pocket.sourceId.slice("agent-step:".length));
       } else if (pocket.sourceId.startsWith("pull-request:")) {
         await selectReviewSource("pull-request");
       }
     }
-    if (reviewStore.selectedFileId() !== pocket.anchor.fileId && reviewStore.files.some((file) => file.id === pocket.anchor.fileId)) {
+    if (reviewStore.source.id === pocket.sourceId && reviewStore.selectedFileId() !== pocket.anchor.fileId && reviewStore.files.some((file) => file.id === pocket.anchor.fileId)) {
       await selectReviewFile(pocket.anchor.fileId);
     }
     pocketStore.openPocket(pocket.id);
