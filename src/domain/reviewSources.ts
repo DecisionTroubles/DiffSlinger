@@ -1,9 +1,7 @@
 import type { ReviewSource, SourceKind } from "./review";
 
 export const sourceTabs: Array<{ kind: SourceKind; label: string }> = [
-  { kind: "agent-step", label: "Steps" },
   { kind: "commit", label: "Commits" },
-  { kind: "pull-request", label: "PRs" },
   { kind: "working-tree", label: "Working tree" },
 ];
 

@@ -1,9 +1,12 @@
+use tauri::{AppHandle, State};
+
 use crate::domain::repository::{
     ChangedFile, CommitSummary, FileDiffPayload, FileDiffRequest, GitWorkspaceSummary,
     RepositoryRequest,
 };
 use crate::error::AppError;
 use crate::services::git::GitService;
+use crate::services::repository_watch::RepositoryWatchState;
 
 #[tauri::command]
 pub async fn inspect_repository(
@@ -55,4 +58,13 @@ pub async fn switch_repository_branch(
     })
     .await
     .map_err(|error| AppError::Git(error.to_string()))?
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn watch_repository(
+    repository_path: String,
+    app: AppHandle,
+    state: State<'_, RepositoryWatchState>,
+) -> Result<(), AppError> {
+    state.watch(&repository_path, app)
 }

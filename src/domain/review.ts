@@ -1,4 +1,4 @@
-export type SourceKind = "agent-step" | "commit" | "pull-request" | "working-tree";
+export type SourceKind = "commit" | "working-tree";
 export type DiffMode = "unified" | "split";
 export type DiffRowKind = "context" | "addition" | "deletion" | "hunk" | "metadata";
 export type FileStatus = "added" | "modified" | "deleted";
@@ -50,17 +50,6 @@ export interface GitWorkspaceSummary {
   behind: number;
   localBranches: BranchSummary[];
   remoteBranches: BranchSummary[];
-}
-
-export interface StepSummary {
-  id: string;
-  sequence: number;
-  base: string;
-  head: string;
-  createdAt: number;
-  filesChanged: number;
-  additions: number;
-  deletions: number;
 }
 
 export interface DiffRow {

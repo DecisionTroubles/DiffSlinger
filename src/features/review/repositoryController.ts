@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { batch } from "solid-js";
-import type { CommitSummary, ReviewSource, SourceKind, StepSummary } from "../../domain/review";
+import type { CommitSummary, ReviewSource, SourceKind } from "../../domain/review";
 import { parseUnifiedDiff } from "../../lib/parseUnifiedDiff";
 import { type FileDiffPayload, getGitWorkspace, inspectRepository, listCommits, loadFileDiff, switchRepositoryBranch } from "../../services/repository";
 import { repositoryHistoryStore } from "../repositories/repositoryHistoryStore";
@@ -44,20 +44,7 @@ export async function selectReviewSource(kind: SourceKind): Promise<void> {
     await loadSource(repositoryPath, kind);
     return;
   }
-  if (kind === "commit") {
-    await loadCommitHistory(repositoryPath);
-    return;
-  }
-  if (kind === "agent-step") {
-    await loadStepHistory(repositoryPath);
-    return;
-  }
-  loadGeneration += 1;
-  reviewStore.setLoading(false);
-  reviewStore.setError(null);
-  reviewStore.setCommits([]);
-  reviewStore.clearReview(emptyAdapterSource(kind, repositoryName(repositoryPath)), repositoryPath);
-  void syntaxStore.highlight("", null, null);
+  await loadCommitHistory(repositoryPath);
 }
 
 export async function selectCommit(hash: string): Promise<void> {
@@ -75,51 +62,6 @@ export async function openCommitHistory(): Promise<void> {
   }
   if (repositoryPath === reviewStore.repositoryPath() && reviewStore.sourceKind() === "commit" &&
     !reviewStore.error() && reviewStore.commits.length > 0) reviewStore.setHistoryOpen(true);
-}
-
-export async function selectStep(id: string): Promise<void> {
-  const repositoryPath = reviewStore.repositoryPath();
-  const step = reviewStore.steps.find((item) => item.id === id);
-  if (!repositoryPath || !step) return;
-  await loadStepData(repositoryPath, step);
-}
-
-async function loadStepHistory(repositoryPath: string) {
-  const selected = reviewStore.steps.find((item) => item.id === reviewStore.selectedStepId())
-    ?? reviewStore.steps.at(-1);
-  if (!selected) {
-    loadGeneration += 1;
-    reviewStore.setLoading(false);
-    reviewStore.setError(null);
-    reviewStore.clearReview(emptyAdapterSource("agent-step", repositoryName(repositoryPath)), repositoryPath);
-    void syntaxStore.highlight("", null, null);
-    return;
-  }
-  await loadStepData(repositoryPath, selected);
-}
-
-async function loadStepData(repositoryPath: string, step: StepSummary) {
-  const generation = ++loadGeneration;
-  reviewStore.setLoading(true);
-  reviewStore.setError(null);
-  const request = {
-    repositoryPath,
-    sourceKind: "agent-step" as const,
-    base: step.base,
-    head: step.head,
-    contextLines: settingsStore.settings().contextLines,
-    fullFile: settingsStore.settings().showFullFile,
-  };
-  try {
-    const files = await inspectRepository(request);
-    if (generation !== loadGeneration) return;
-    reviewStore.loadReview(buildStepSource(repositoryPath, step), files, [], repositoryPath);
-    await loadInitialDiff(request, files[0]?.path, generation);
-  } catch (error) {
-    if (generation === loadGeneration) reviewStore.setError(errorMessage(error));
-  } finally {
-    if (generation === loadGeneration) reviewStore.setLoading(false);
-  }
 }
 
 async function loadCommitHistory(repositoryPath: string, preferHead = false) {
@@ -305,24 +247,6 @@ function buildSource(kind: "working-tree" | "commit", path: string, files: typeo
     additions,
     deletions,
   };
-}
-
-function buildStepSource(path: string, step: StepSummary): ReviewSource {
-  return {
-    id: `agent-step:${step.id}`,
-    kind: "agent-step",
-    base: step.base,
-    head: step.head,
-    label: `Step ${step.sequence} · ${repositoryName(path)}`,
-    description: `Captured ${new Date(step.createdAt).toLocaleTimeString()} after edit activity`,
-    filesChanged: step.filesChanged,
-    additions: step.additions,
-    deletions: step.deletions,
-  };
-}
-
-function emptyAdapterSource(kind: "agent-step" | "pull-request", name: string): ReviewSource {
-  return { id: `${kind}:empty`, kind, label: kind === "agent-step" ? `Agent steps · ${name}` : `Pull requests · ${name}`, description: kind === "agent-step" ? "No agent steps captured for this repository yet" : "No pull request connected for this repository", filesChanged: 0, additions: 0, deletions: 0 };
 }
 
 function emptyCommitSource(name: string): ReviewSource {

@@ -1,23 +1,15 @@
 # Data model
 
-## Review source
+## Code index (`code_index.sqlite3`)
 
-`agent-step`, `commit`, `pull-request`, and `working-tree` all resolve to a before/after snapshot pair. UI behavior remains source-independent.
+Single-version schema ([schema.sql](../src-tauri/src/services/index/schema.sql)):
 
-## Diff
+- **Graph:** `projects`, `files` (SHA-256 digest, language, `mtime_ms`), `symbols` (functions, methods, components, commands, types, structs, enums, traits, modules), `pieces` (`guard`, `branch`, `await`, `ipc-invoke`, `call`, `state-write`, `error-handle`, `return`), `imports`, `edges` (`defines`, `imports`, `calls`, `crosses-boundary`, `implements` with explicit `resolved` / `ambiguous` / `external` / `unresolved` status).
+- **Search:** `symbols_fts` and `patterns_fts` (SQLite FTS5).
+- **Patterns:** `patterns`, `pattern_occurrences` (tracks `origin`, `status`, `user_edited`), `pattern_participants`.
+- **Boards:** `boards`, `board_nodes` (preserved across single-file re-parses by `(qualified_name, kind)`).
 
-A file diff contains metadata plus ordered rows. Each row has old/new line numbers, kind, content, and hunk identity. Unified and split views render the same row model.
+## Diff & review threads
 
-## Review thread
-
-Internal pocket records back user-visible review threads. A thread belongs to a source and file, has `file` or `selection` scope, stores bounded diff context, and owns an ordered conversation. Selection anchors retain row IDs, line range, and hunk identity.
-
-Pocket states:
-
-- `open` — active discussion.
-- `resolved` — reviewer finished discussion.
-- `outdated` — anchored code changed.
-
-Conversation messages remain ordered and immutable. Follow-ups append messages.
-
-Current MVP persists thread conversations in local application storage. Rust-owned SQLite migration remains planned before large multi-repository indexing.
+- **Review source:** `working-tree` or `commit`, rendered via the same unified/split row model.
+- **Threads (pockets):** anchored to source + file (or line range), persisted in local storage.

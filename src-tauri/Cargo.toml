@@ -21,6 +21,9 @@ notify = "8.2"
 tauri = { version = "2.11.5", features = [] }
 tauri-plugin-dialog = "2.7.2"
 thiserror = "2.0"
+tree-sitter = "0.27.3"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
 
 # Keep local Rust artifacts bounded. Full dependency debug data and incremental
 # caches are the main source of multi-gigabyte target directories on Windows.

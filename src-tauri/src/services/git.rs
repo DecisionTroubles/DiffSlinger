@@ -144,13 +144,6 @@ impl GitService {
                     content_at(&self.repository, head, path)?,
                 )
             }
-            SourceKind::PullRequest | SourceKind::AgentStep => {
-                let side = |revision: Option<&str>| match revision {
-                    Some(rev) => content_at(&self.repository, rev, path),
-                    None => Ok(Content::Absent),
-                };
-                (side(source.base.as_deref())?, side(source.head.as_deref())?)
-            }
         };
         if kind != PreviewKind::Patch {
             match (&old, &new) {
@@ -230,12 +223,6 @@ impl GitService {
                     ref_or_empty_tree(&self.repository, &format!("{head}^"))?,
                     head.to_owned(),
                 ])
-            }
-            SourceKind::PullRequest | SourceKind::AgentStep => {
-                Ok(match (&request.base, &request.head) {
-                    (Some(base), Some(head)) => vec![base.clone(), head.clone()],
-                    _ => vec!["HEAD".to_owned()],
-                })
             }
         }
     }

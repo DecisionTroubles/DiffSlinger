@@ -1,5 +1,4 @@
 pub mod editor;
 pub mod explanation;
-pub mod knowledge;
+pub mod index;
 pub mod repository;
-pub mod tracking;

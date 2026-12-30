@@ -1,10 +1,10 @@
 # Documentation map
 
-- [Architecture](architecture.md) — component boundaries and runtime flow.
-- [Project understanding plan](project-understanding-plan.md) - idea extraction, the local catalog, maps, and walkthroughs.
+- [Architecture](architecture.md) — layers, runtime flow, and module boundaries.
+- [Data model](data-model.md) — SQLite code graph, flows, patterns, and diff records.
+- [Product behavior](product-behavior.md) — Architecture, Patterns, Diff, and Settings flows.
+- [Implementation status](status.md) — shipped scope, pending items, and verification.
 - [Coding style](coding-style.md) — module size and implementation rules.
-- [Performance](performance.md) — budgets, measurement, and hot-path rules.
-- [Data model](data-model.md) — review sources, diffs, pockets, and anchors.
+- [Performance](performance.md) — budgets and hot-path rules.
 - [Agent integrations](agent-integrations.md) — provider adapter contract.
-- [Product behavior](product-behavior.md) — user-visible review workflow.
-- [Implementation status](status.md) — shipped scope, pending integrations, and verification.
+- [Project understanding plan](project-understanding-plan.md) — original design notes.

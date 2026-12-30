@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Pocket } from "../../domain/pocket";
 import { pocketStore } from "../../features/pockets/pocketStore";
 import { reviewStore } from "../../features/review/reviewStore";
-import { openRepository, selectCommit, selectReviewFile, selectReviewSource, selectStep } from "../../features/review/repositoryController";
+import { openRepository, selectCommit, selectReviewFile, selectReviewSource } from "../../features/review/repositoryController";
 import { IconButton } from "../common/IconButton";
 import { WorkspaceOverlay } from "../common/WorkspaceOverlay";
 
@@ -39,10 +39,6 @@ export const ThreadExplorer: Component = () => {
         await selectCommit(pocket.sourceId.slice("commit:".length));
       } else if (pocket.sourceId.startsWith("working-tree:")) {
         await selectReviewSource("working-tree");
-      } else if (pocket.sourceId.startsWith("agent-step:")) {
-        await selectStep(pocket.sourceId.slice("agent-step:".length));
-      } else if (pocket.sourceId.startsWith("pull-request:")) {
-        await selectReviewSource("pull-request");
       }
     }
     if (reviewStore.source.id === pocket.sourceId && reviewStore.selectedFileId() !== pocket.anchor.fileId && reviewStore.files.some((file) => file.id === pocket.anchor.fileId)) {

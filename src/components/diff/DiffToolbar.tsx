@@ -1,6 +1,8 @@
 import type { Component } from "solid-js";
 import { createMemo, createSignal, Show } from "solid-js";
+import { useNavigate } from "@solidjs/router";
 import { reviewStore } from "../../features/review/reviewStore";
+import { openFileInArchitecture } from "../../features/explore/architectureStore";
 import { openInNeovim } from "../../services/desktop";
 import { settingsStore } from "../../features/settings/settingsStore";
 import { moveReviewFile } from "../../features/review/repositoryController";
@@ -9,6 +11,7 @@ import { IconButton } from "../common/IconButton";
 import { copyText } from "../../lib/clipboard";
 
 export const DiffToolbar: Component = () => {
+  const navigate = useNavigate();
   const [copiedCommit, setCopiedCommit] = createSignal(false);
   const file = () => reviewStore.selectedFile();
   const stats = createMemo(() => {
@@ -61,6 +64,18 @@ export const DiffToolbar: Component = () => {
         </div>
 
         <div class="toolbar-actions">
+          <button
+            type="button"
+            class="explain-button"
+            title="Break down this file in Architecture"
+            onClick={() => {
+              const path = file()?.path;
+              navigate("/");
+              if (path) void openFileInArchitecture(path);
+            }}
+          >
+            Breakdown
+          </button>
           <button type="button" class="explain-button" onClick={() => window.dispatchEvent(new Event("diffslinger:explain-selection"))}>Explain</button>
           <div class="segmented compact" aria-label="Diff layout">
             <button classList={{ active: reviewStore.diffMode() === "unified" }} onClick={() => reviewStore.setDiffMode("unified")}>Unified</button>

@@ -1,6 +1,7 @@
 import type { Component } from "solid-js";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import { chooseRepository, openCommitHistory, selectReviewFile, selectStep } from "../../features/review/repositoryController";
+import { chooseRepository, openCommitHistory, selectReviewFile, selectReviewSource } from "../../features/review/repositoryController";
+import { sourceTabs } from "../../domain/reviewSources";
 import { reviewStore } from "../../features/review/reviewStore";
 import { buildFileGroups, type FileGroupNode } from "../../lib/fileGrouping";
 import { RepositoryMenu } from "./RepositoryMenu";
@@ -11,7 +12,6 @@ export const ChangesSidebar: Component = () => {
   const [collapsedFolders, setCollapsedFolders] = createSignal(new Set<string>());
   const reviewedCount = () => reviewStore.viewedFiles().size;
   const selectedCommit = () => reviewStore.commits.find((commit) => commit.hash === reviewStore.selectedCommitHash());
-  const newestSteps = () => [...reviewStore.steps].reverse();
   const fileButtons = new Map<string, HTMLButtonElement>();
   let scrollFrame: number | undefined;
 
@@ -127,6 +127,22 @@ export const ChangesSidebar: Component = () => {
         <button type="button" class="project-add" title="Open repository (Ctrl+O)" aria-label="Open repository" onClick={() => void chooseRepository()}>+</button>
       </div>
 
+      <div class="diff-source-switch" role="tablist" aria-label="Review source">
+        <For each={sourceTabs}>
+          {(tab) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reviewStore.sourceKind() === tab.kind}
+              classList={{ active: reviewStore.sourceKind() === tab.kind }}
+              onClick={() => void selectReviewSource(tab.kind)}
+            >
+              {tab.label}
+            </button>
+          )}
+        </For>
+      </div>
+
       <div class="source-summary">
         <section class="source-strip">
           <strong>{reviewStore.source.label}</strong>
@@ -167,16 +183,6 @@ export const ChangesSidebar: Component = () => {
             <span>Change map</span>
             <small>{reviewStore.source.filesChanged} files across project</small>
           </button>
-        </Show>
-        <Show when={reviewStore.sourceKind() === "agent-step" && reviewStore.steps.length > 0}>
-          <div class="step-picker">
-            <span>STEP</span>
-            <select value={reviewStore.selectedStepId()} onChange={(event) => void selectStep(event.currentTarget.value)}>
-              <For each={newestSteps()}>
-                {(step) => <option value={step.id}>Step {step.sequence} · {new Date(step.createdAt).toLocaleTimeString()}</option>}
-              </For>
-            </select>
-          </div>
         </Show>
         <Show when={reviewStore.error()}>{(error) => <div class="repository-error">{error()}</div>}</Show>
       </div>

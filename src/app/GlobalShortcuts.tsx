@@ -12,7 +12,7 @@ export const GlobalShortcuts: Component = () => {
   const location = useLocation();
   onMount(() => {
     const handleKeydown = (event: KeyboardEvent) => {
-      if (location.pathname !== "/" || document.querySelector("dialog[open]")) return;
+      if (location.pathname !== "/diff" || document.querySelector("dialog[open]")) return;
       if (event.ctrlKey && event.key === "Tab") {
         event.preventDefault();
         void selectReviewSource(cycleSourceKind(reviewStore.sourceKind(), event.shiftKey ? -1 : 1));

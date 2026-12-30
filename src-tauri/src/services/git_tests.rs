@@ -37,7 +37,6 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
     let request = RepositoryRequest {
         repository_path: root.display().to_string(),
         source_kind: SourceKind::WorkingTree,
-        base: None,
         head: None,
         context_lines: Some(0),
         full_file: true,
@@ -85,7 +84,6 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
             repository: RepositoryRequest {
                 repository_path: root.display().to_string(),
                 source_kind: SourceKind::Commit,
-                base: None,
                 head: Some(commits[0].hash.clone()),
                 context_lines: Some(3),
                 full_file: true,
@@ -156,7 +154,6 @@ fn loads_tracked_and_untracked_working_tree_files_with_ids() {
             repository: RepositoryRequest {
                 repository_path: root.display().to_string(),
                 source_kind: SourceKind::WorkingTree,
-                base: None,
                 head: None,
                 context_lines: Some(3),
                 full_file: false,
@@ -192,7 +189,6 @@ fn opens_unborn_repository_with_distinct_unicode_and_literal_paths() {
     let request = RepositoryRequest {
         repository_path: root.display().to_string(),
         source_kind: SourceKind::WorkingTree,
-        base: None,
         head: None,
         context_lines: None,
         full_file: false,

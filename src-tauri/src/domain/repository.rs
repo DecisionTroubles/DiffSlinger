@@ -3,9 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceKind {
-    AgentStep,
     Commit,
-    PullRequest,
     WorkingTree,
 }
 
@@ -14,7 +12,6 @@ pub enum SourceKind {
 pub struct RepositoryRequest {
     pub repository_path: String,
     pub source_kind: SourceKind,
-    pub base: Option<String>,
     pub head: Option<String>,
     pub context_lines: Option<u8>,
     #[serde(default)]
@@ -80,19 +77,6 @@ pub struct GitWorkspaceSummary {
     pub behind: u64,
     pub local_branches: Vec<BranchSummary>,
     pub remote_branches: Vec<BranchSummary>,
-}
-
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct StepSummary {
-    pub id: String,
-    pub sequence: u64,
-    pub base: String,
-    pub head: String,
-    pub created_at: u64,
-    pub files_changed: usize,
-    pub additions: u64,
-    pub deletions: u64,
 }
 
 #[derive(Debug, Serialize)]

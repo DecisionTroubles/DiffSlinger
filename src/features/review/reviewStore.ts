@@ -1,16 +1,15 @@
 import { batch, createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { ChangedFile, CommitSummary, DiffMode, DiffRow, GitWorkspaceSummary, ReviewSource, StepSummary } from "../../domain/review";
+import type { ChangedFile, CommitSummary, DiffMode, DiffRow, GitWorkspaceSummary, ReviewSource } from "../../domain/review";
 import { emptySource } from "../../domain/reviewSources";
+import { projectStore } from "../project/projectStore";
 
 const [selectedFileId, setSelectedFileId] = createSignal("");
 const [diffMode, setDiffMode] = createSignal<DiffMode>("unified");
 const [sidebarOpen, setSidebarOpen] = createSignal(true);
-const [repositoryPath, setRepositoryPath] = createSignal<string | null>(null);
 const [loading, setLoading] = createSignal(false);
 const [error, setError] = createSignal<string | null>(null);
 const [viewedFiles, setViewedFiles] = createSignal(new Set<string>());
-const [selectedStepId, setSelectedStepId] = createSignal("");
 const [historyOpen, setHistoryOpen] = createSignal(false);
 const [mapOpen, setMapOpen] = createSignal(false);
 const [gitWorkspace, setGitWorkspace] = createSignal<GitWorkspaceSummary | null>(null);
@@ -19,7 +18,6 @@ const [files, setFiles] = createStore<ChangedFile[]>([]);
 const [rows, setRows] = createStore<DiffRow[]>([]);
 const [rowsRevision, setRowsRevision] = createSignal(0);
 const [commits, setCommits] = createStore<CommitSummary[]>([]);
-const [steps, setSteps] = createStore<StepSummary[]>([]);
 
 const selectedFile = () => files.find((file) => file.id === selectedFileId()) ?? files[0];
 
@@ -47,19 +45,17 @@ function moveFile(offset: number) {
 
 function loadReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextRows: DiffRow[], path: string) {
   batch(() => {
-    if (path !== repositoryPath()) {
-      setSteps([]);
-      setSelectedStepId("");
+    const normalized = path || null;
+    if (normalized !== projectStore.projectPath()) {
       setCommits([]);
       setGitWorkspace(null);
       setHistoryOpen(false);
     }
-    if (nextSource.kind === "agent-step") setSelectedStepId(nextSource.head ?? "");
     setSelectedFileId(nextFiles[0]?.id ?? "");
     setSource(reconcile(nextSource));
     setFiles(reconcile(nextFiles));
     replaceRows(nextRows);
-    setRepositoryPath(path);
+    projectStore.setProjectPath(normalized);
     setViewedFiles(new Set<string>());
   });
 }
@@ -77,7 +73,7 @@ function refreshReview(nextSource: ReviewSource, nextFiles: ChangedFile[], nextR
     setSource(reconcile(nextSource));
     setFiles(reconcile(nextFiles));
     if (nextRows) replaceRows(nextRows);
-    setRepositoryPath(path);
+    projectStore.setProjectPath(path || null);
   });
 }
 
@@ -94,7 +90,7 @@ export const reviewStore = {
   setDiffMode,
   sidebarOpen,
   setSidebarOpen,
-  repositoryPath,
+  repositoryPath: projectStore.projectPath,
   loading,
   setLoading,
   error,
@@ -109,11 +105,6 @@ export const reviewStore = {
   setMapOpen,
   gitWorkspace,
   setGitWorkspace,
-  steps,
-  setSteps: (nextSteps: StepSummary[]) => setSteps(reconcile(nextSteps)),
-  addStep: (step: StepSummary) => setSteps(steps.length, step),
-  selectedStepId,
-  setSelectedStepId,
   toggleViewed,
   moveFile,
   loadReview,
