@@ -4,18 +4,26 @@ import type {
   BoardPayload,
   BoardSummary,
   ClusterEntry,
+  CodeNote,
   CodeSpan,
+  CreateCodeNoteRequest,
   FileSymbolItem,
   IndexStats,
   Landscape,
   LoadedBoard,
+  ModuleXRay,
   Neighborhood,
+  PathfinderResult,
   PatternCard,
   PatternDetail,
   PatternEditRequest,
+  ProjectAtlas,
+  ProjectBlueprint,
   ProjectSummary,
+  ReadingMark,
   SearchHit,
   SymbolBreakdown,
+  SymbolReaderData,
   SystemFlow,
   TraceResult,
 } from "./exploreTypes";
@@ -106,3 +114,52 @@ export const getSystemFlows = (projectId: number) =>
 
 export const getSymbolBreakdown = (projectId: number, symbolId: number) =>
   invoke<SymbolBreakdown>("get_symbol_breakdown", { projectId, symbolId });
+
+export const getSymbolReaderData = (projectId: number, symbolId: number) =>
+  invoke<SymbolReaderData>("get_symbol_reader_data", { projectId, symbolId });
+
+export const setReadingMark = (
+  projectId: number,
+  symbolId: number,
+  understood: boolean,
+  note: string,
+) => invoke<ReadingMark>("set_reading_mark", { projectId, symbolId, understood, note });
+
+export const listReadingMarks = (projectId: number) =>
+  invoke<ReadingMark[]>("list_reading_marks", { projectId });
+
+export const getProjectAtlas = (projectId: number, prefix: string) =>
+  invoke<ProjectAtlas>("get_project_atlas", { projectId, prefix });
+
+export const getProjectBlueprint = (projectId: number) =>
+  invoke<ProjectBlueprint>("get_project_blueprint", { projectId });
+
+export const getModuleXRay = (projectId: number, modulePath: string) =>
+  invoke<ModuleXRay>("get_module_xray", { projectId, modulePath });
+
+export const listCodeNotes = (projectId: number) =>
+  invoke<CodeNote[]>("list_code_notes", { projectId });
+
+export const createCodeNote = (request: CreateCodeNoteRequest) =>
+  invoke<CodeNote>("create_code_note", { request });
+
+export const updateCodeNote = (noteId: number, kind: string, body: string) =>
+  invoke<CodeNote>("update_code_note", { noteId, kind, body });
+
+export const deleteCodeNote = (noteId: number) =>
+  invoke<void>("delete_code_note", { noteId });
+
+export const findReachabilityPaths = (
+  projectId: number,
+  fromSymbolId: number | null,
+  toSymbolId: number | null,
+  toSink: string | null,
+  maxDepth = 6,
+) =>
+  invoke<PathfinderResult>("find_reachability_paths", {
+    projectId,
+    fromSymbolId,
+    toSymbolId,
+    toSink,
+    maxDepth,
+  });

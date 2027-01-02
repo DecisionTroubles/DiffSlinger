@@ -1,7 +1,8 @@
 import type { Component, ParentComponent } from "solid-js";
-import { createEffect, lazy, onMount } from "solid-js";
+import { createEffect, lazy, onCleanup, onMount } from "solid-js";
 import { HashRouter, Route } from "@solidjs/router";
 import { AppHeader } from "../components/shell/AppHeader";
+import { UpdateBanner } from "../components/shell/UpdateBanner";
 import { ArchitecturePage } from "../pages/ArchitecturePage";
 import { ReviewPage } from "../pages/ReviewPage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -12,6 +13,7 @@ import { repositoryHistoryStore } from "../features/repositories/repositoryHisto
 import { projectStore } from "../features/project/projectStore";
 import { openRepository } from "../features/review/repositoryController";
 import { trackRepository } from "../features/review/liveReviewController";
+import { updaterStore } from "../features/updater/updaterStore";
 
 const PatternsPage = lazy(() => import("../pages/PatternsPage"));
 
@@ -19,7 +21,10 @@ const Shell: ParentComponent = (props) => {
   return (
     <div class="app-shell" style={{ "--font-size": `${settingsStore.settings().fontSize}px` }}>
       <GlobalShortcuts />
-      <AppHeader />
+      <div class="app-chrome">
+        <AppHeader />
+        <UpdateBanner />
+      </div>
       {props.children}
     </div>
   );
@@ -36,6 +41,12 @@ export const App: Component = () => {
     }
   });
   onMount(() => {
+    void updaterStore.loadCurrentVersion();
+    const cancelAutoUpdateCheck = updaterStore.scheduleAutoCheckWhenVisible(
+      () => settingsStore.settings().autoCheckUpdates,
+    );
+    onCleanup(cancelAutoUpdateCheck);
+
     const recent = repositoryHistoryStore.repositories()[0];
     if (recent && "__TAURI_INTERNALS__" in window) {
       projectStore.setProjectPath(recent.path);

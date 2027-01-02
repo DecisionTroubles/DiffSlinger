@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Exclude workspace from Windows Defender
+        shell: pwsh
+        run: |
+          try {
+            Add-MpPreference -ExclusionPath "${{ github.workspace }}", "${{ runner.temp }}"
+          } catch {
+            Write-Host "Skipping Defender exclusion: $_"
+          }
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Kache Rust and C/C++ cache
+        uses: kunobi-ninja/kache-action@v1
+        with:
+          cache-dir: ${{ runner.temp }}/kache
+          cache-c-cpp: true
+          cache-key-prefix: scope-release-win-x64
+          cache-key-salt: ${{ github.sha }}
+          max-size: "4GiB"
+          pr-comment: false
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify frontend before packaging
+        run: |
+          pnpm check
+          pnpm test
+
+      - name: Build Windows NSIS installer and publish GitHub Release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tagName: v__VERSION__
+          releaseName: "Scope v__VERSION__"
+          releaseBody: |
+            ## Scope v__VERSION__
+
+            Download and run the Windows installer (`Scope_*_x64-setup.exe`) below.
+            If you already have Scope installed, it will prompt you to update automatically or you can check from **Settings → Updates**.
+          generateReleaseNotes: true
+          releaseDraft: false
+          prerelease: false
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: "--bundles nsis -- --locked"

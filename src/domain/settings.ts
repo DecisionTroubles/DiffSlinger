@@ -26,6 +26,7 @@ export interface AppSettings {
   aiProvider: AiProvider;
   codexCommand: string;
   codexModel: string;
+  autoCheckUpdates: boolean;
   hotkeys: HotkeySettings;
 }
 
@@ -41,6 +42,7 @@ export const defaultSettings: AppSettings = {
   aiProvider: null,
   codexCommand: "codex",
   codexModel: "gpt-5.4",
+  autoCheckUpdates: true,
   hotkeys: {
     toggleSidebar: "Mod+B",
     togglePockets: "Mod+Shift+P",

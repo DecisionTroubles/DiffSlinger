@@ -18,10 +18,10 @@ project selected (header switcher, Git repo or ordinary folder)
 
 ## Key modules
 
-- `src-tauri/src/services/index/` — `schema.sql`, `scanner.rs`, `parser.rs`, `lang_ts.rs`, `lang_rust.rs`, `resolver.rs`, `boundary_tauri.rs`, `flows.rs`, `patterns.rs`, `landscape.rs`, `boards.rs`, `queries.rs`, `db.rs`.
+- `src-tauri/src/services/index/` — `schema.sql`, `scanner.rs`, `parser.rs`, `lang_ts.rs`, `lang_rust.rs`, `resolver.rs`, `boundary_tauri.rs`, `blueprint.rs`, `reader.rs`, `pathfinder.rs`, `flows.rs`, `patterns.rs`, `landscape.rs`, `boards.rs`, `queries.rs`, `db.rs`.
 - `src-tauri/src/commands/` — thin IPC wrappers (`index.rs`, `repository.rs`, `explanation.rs`, `editor.rs`).
 - `src/pages/` — `ArchitecturePage.tsx` (`/`), `PatternsPage.tsx` (`/patterns`), `ReviewPage.tsx` (`/diff`), `SettingsPage.tsx` (`/settings`).
-- `src/components/architecture/` — `FlowOverview`, `FlowWorkspace`, `BreakdownTree`, `SyncedCodePane`, `QuickJumpModal`.
+- `src/components/architecture/` — `BlueprintView`, `ModuleXRayView`, `CalmCodeReader`, `InlinePeekDrawer`, `QuickJumpModal`.
 - `src/features/explore/` — `architectureStore`, `exploreApi`, `snippetCache`.
 - `src/features/project/` — shared active project path (`projectStore`).
 - `src/features/review/` & `src/features/pockets/` — diff review, watcher sync, and anchored review threads.

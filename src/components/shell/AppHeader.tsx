@@ -8,6 +8,7 @@ import { projectStore } from "../../features/project/projectStore";
 import { repositoryHistoryStore } from "../../features/repositories/repositoryHistoryStore";
 import { openRepository } from "../../features/review/repositoryController";
 import { reviewStore } from "../../features/review/reviewStore";
+import { updaterStore } from "../../features/updater/updaterStore";
 import { Icon } from "../common/Icon";
 import { IconButton } from "../common/IconButton";
 
@@ -45,7 +46,7 @@ export const AppHeader: Component = () => {
             onClick={() => reviewStore.setSidebarOpen((open) => !open)}
           />
         </Show>
-        <A class="brand" href="/">DiffSlinger</A>
+        <A class="brand" href="/">Scope</A>
 
         <details class="header-project-menu" ref={menuRef}>
           <summary title={projectStore.projectPath() ?? "Choose project folder"}>
@@ -116,8 +117,15 @@ export const AppHeader: Component = () => {
         </Show>
         <A
           class="icon-link"
+          classList={{ "has-update": Boolean(updaterStore.availableUpdate()) }}
           href={location.pathname === "/settings" ? "/" : "/settings"}
-          title={location.pathname === "/settings" ? "Done" : "Settings"}
+          title={
+            location.pathname === "/settings"
+              ? "Done"
+              : updaterStore.availableUpdate()
+                ? `Settings (Update v${updaterStore.availableUpdate()!.version} available)`
+                : "Settings"
+          }
           aria-label={location.pathname === "/settings" ? "Done" : "Settings"}
         >
           {location.pathname === "/settings" ? "Done" : <span aria-hidden="true">⚙</span>}

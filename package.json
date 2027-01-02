@@ -1,5 +1,5 @@
 {
-  "name": "diffslinger",
+  "name": "scope",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -14,12 +14,15 @@
     "cargo:prune": "cargo clean --manifest-path src-tauri/Cargo.toml --profile dev"
   },
   "dependencies": {
-    "@solidjs/router": "^0.15.4",
-    "@tauri-apps/api": "^2.11.1",
-    "@tauri-apps/plugin-dialog": "^2.7.2",
-    "@tanstack/solid-virtual": "^3.13.12",
     "@shikijs/langs": "^4.4.2",
     "@shikijs/themes": "^4.4.2",
+    "@solidjs/router": "^0.15.4",
+    "@tanstack/solid-virtual": "^3.13.12",
+    "@tauri-apps/api": "^2.11.1",
+    "@tauri-apps/plugin-dialog": "^2.7.2",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "dompurify": "^3.3.0",
     "marked": "^16.4.1",
     "shiki": "^4.4.2",

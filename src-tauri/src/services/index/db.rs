@@ -44,6 +44,35 @@ fn init(mut connection: Connection) -> Result<Connection, AppError> {
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         tx.commit()?;
+    } else {
+        connection.execute_batch(
+            "CREATE TABLE IF NOT EXISTS reading_marks (
+                project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                qualified_name TEXT NOT NULL,
+                symbol_kind TEXT NOT NULL,
+                understood INTEGER NOT NULL DEFAULT 0,
+                note TEXT NOT NULL DEFAULT '',
+                updated_at INTEGER NOT NULL,
+                PRIMARY KEY (project_id, qualified_name, symbol_kind)
+            );
+            CREATE INDEX IF NOT EXISTS reading_marks_project ON reading_marks(project_id);
+            CREATE TABLE IF NOT EXISTS code_notes (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                anchor_kind TEXT NOT NULL,
+                module_path TEXT,
+                rel_path TEXT,
+                symbol_qualified_name TEXT,
+                symbol_kind TEXT,
+                start_line INTEGER,
+                end_line INTEGER,
+                kind TEXT NOT NULL DEFAULT 'insight',
+                body TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS code_notes_project ON code_notes(project_id, updated_at DESC);",
+        )?;
     }
     Ok(connection)
 }

@@ -1,17 +1,25 @@
+mod blueprint;
 mod boards;
 mod boundary_tauri;
 mod db;
 mod flows;
 mod landscape;
+mod lang_go;
+mod lang_python;
 mod lang_rust;
 mod lang_ts;
+mod method_details;
+mod notes;
 mod parser;
+mod pathfinder;
 mod patterns;
 mod queries;
+mod reader;
 mod resolver;
 mod scanner;
 pub mod types;
 pub mod types_view;
+mod workspace;
 
 use std::path::Path;
 
@@ -22,8 +30,10 @@ use crate::services::index::types::{
     ClusterEntry, CodeSpan, IndexStats, Neighborhood, ProjectSummary, SearchHit,
 };
 use crate::services::index::types_view::{
-    BoardPayload, BoardSummary, FileSymbolItem, Landscape, LoadedBoard, PatternCard, PatternDetail,
-    PatternEditRequest, SymbolBreakdown, SystemFlow, TraceResult,
+    BoardPayload, BoardSummary, CodeNote, CreateCodeNoteRequest, FileSymbolItem, Landscape,
+    LoadedBoard, ModuleXRay, PathfinderResult, PatternCard, PatternDetail, PatternEditRequest,
+    ProjectAtlas, ProjectBlueprint, ReadingMark, SymbolBreakdown, SymbolReaderData, SystemFlow,
+    TraceResult,
 };
 
 pub struct CodeIndex {
@@ -196,6 +206,79 @@ impl CodeIndex {
         symbol_id: i64,
     ) -> Result<SymbolBreakdown, AppError> {
         flows::get_symbol_breakdown(&self.connection, project_id, symbol_id)
+    }
+
+    pub fn symbol_reader_data(
+        &self,
+        project_id: i64,
+        symbol_id: i64,
+    ) -> Result<SymbolReaderData, AppError> {
+        reader::get_symbol_reader_data(&self.connection, project_id, symbol_id)
+    }
+
+    pub fn set_reading_mark(
+        &self,
+        project_id: i64,
+        symbol_id: i64,
+        understood: bool,
+        note: &str,
+    ) -> Result<ReadingMark, AppError> {
+        reader::set_reading_mark(&self.connection, project_id, symbol_id, understood, note)
+    }
+
+    pub fn list_reading_marks(&self, project_id: i64) -> Result<Vec<ReadingMark>, AppError> {
+        reader::list_reading_marks(&self.connection, project_id)
+    }
+
+    pub fn project_atlas(&self, project_id: i64, prefix: &str) -> Result<ProjectAtlas, AppError> {
+        pathfinder::get_project_atlas(&self.connection, project_id, prefix)
+    }
+
+    pub fn project_blueprint(&self, project_id: i64) -> Result<ProjectBlueprint, AppError> {
+        blueprint::get_project_blueprint(&self.connection, project_id)
+    }
+
+    pub fn module_xray(&self, project_id: i64, module_path: &str) -> Result<ModuleXRay, AppError> {
+        blueprint::get_module_xray(&self.connection, project_id, module_path)
+    }
+
+    pub fn list_code_notes(&self, project_id: i64) -> Result<Vec<CodeNote>, AppError> {
+        notes::list_code_notes(&self.connection, project_id)
+    }
+
+    pub fn create_code_note(&self, req: &CreateCodeNoteRequest) -> Result<CodeNote, AppError> {
+        notes::create_code_note(&self.connection, req)
+    }
+
+    pub fn update_code_note(
+        &self,
+        note_id: i64,
+        kind: &str,
+        body: &str,
+    ) -> Result<CodeNote, AppError> {
+        notes::update_code_note(&self.connection, note_id, kind, body)
+    }
+
+    pub fn delete_code_note(&self, note_id: i64) -> Result<(), AppError> {
+        notes::delete_code_note(&self.connection, note_id)
+    }
+
+    pub fn find_reachability_paths(
+        &self,
+        project_id: i64,
+        from_symbol_id: Option<i64>,
+        to_symbol_id: Option<i64>,
+        to_sink: Option<&str>,
+        max_depth: usize,
+    ) -> Result<PathfinderResult, AppError> {
+        pathfinder::find_reachability_paths(
+            &self.connection,
+            project_id,
+            from_symbol_id,
+            to_symbol_id,
+            to_sink,
+            max_depth,
+        )
     }
 }
 
@@ -406,6 +489,306 @@ export async function fetchDiff(path: string, gen: number) {
         assert!(!breakdown.nodes.is_empty());
         assert!(breakdown.callers.iter().any(|c| c.name == "DiffPanel"));
         assert!(breakdown.callees.iter().any(|c| c.name == "load_file_diff"));
+
+        // Symbol reader data returns inline calls, noise-filtered skeleton, and signal lines.
+        let reader_data = index.symbol_reader_data(project.id, api_hit[0].symbol_id)?;
+        assert!(
+            reader_data
+                .inline_calls
+                .iter()
+                .any(|c| c.target_name == "load_file_diff" && c.edge_kind == "crosses-boundary")
+        );
+        assert!(!reader_data.skeleton.is_empty());
+        assert!(!reader_data.signal_lines.is_empty());
+
+        // Reading marks persist across re-indexes and update atlas coverage.
+        let mark = index.set_reading_mark(
+            project.id,
+            api_hit[0].symbol_id,
+            true,
+            "Bridges UI to Rust diff command",
+        )?;
+        assert!(mark.understood);
+        assert_eq!(index.list_reading_marks(project.id)?.len(), 1);
+
+        let atlas = index.project_atlas(project.id, "")?;
+        assert!(!atlas.zones.is_empty());
+        assert_eq!(atlas.understood_symbols, 1);
+
+        // Pathfinder traces forward across the IPC boundary and reverse from target to entry.
+        let panel_now = index.search_code(project.id, "DiffPanel", 5)?;
+        let patch_now = index.search_code(project.id, "read_patch", 5)?;
+        let forward = index.find_reachability_paths(
+            project.id,
+            Some(panel_now[0].symbol_id),
+            Some(patch_now[0].symbol_id),
+            None,
+            6,
+        )?;
+        assert!(!forward.paths.is_empty());
+        assert!(forward.paths[0].has_boundary);
+        assert_eq!(forward.paths[0].steps.first().unwrap().name, "DiffPanel");
+        assert_eq!(forward.paths[0].steps.last().unwrap().name, "read_patch");
+
+        let reverse = index.find_reachability_paths(
+            project.id,
+            None,
+            Some(patch_now[0].symbol_id),
+            None,
+            6,
+        )?;
+        assert!(!reverse.paths.is_empty());
+        assert!(reverse.paths.iter().any(|p| p.steps[0].name == "DiffPanel"));
+
+        // Project blueprint auto-unwraps modules and module_xray lists files & calls.
+        let bp = index.project_blueprint(project.id)?;
+        assert!(!bp.modules.is_empty());
+        assert!(bp.modules.iter().any(|m| !m.key_symbols.is_empty()));
+        let first_mod = &bp.modules[0].path;
+        let xray = index.module_xray(project.id, first_mod)?;
+        assert!(!xray.files.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn indexes_python_and_go_projects_with_method_details_and_docstrings() -> Result<(), AppError> {
+        let temp = TemporaryDirectory::create()?;
+        let root = &temp.0;
+        fs::create_dir_all(root.join("api"))?;
+        fs::create_dir_all(root.join("services"))?;
+        fs::create_dir_all(root.join("cmd/worker"))?;
+        fs::create_dir_all(root.join("internal/store"))?;
+
+        fs::write(
+            root.join("services/billing.py"),
+            r#"class Invoice:
+    pass
+
+def charge_invoice(invoice: Invoice, amount: float) -> bool:
+    """Validates positive amount and persists the charge to SQL."""
+    if amount <= 0:
+        return False
+    return execute_charge(invoice, amount)
+
+def execute_charge(invoice: Invoice, amount: float) -> bool:
+    return True
+"#,
+        )?;
+        fs::write(
+            root.join("api/routes.py"),
+            r#"from services.billing import charge_invoice, Invoice
+
+@router.post("/charge")
+async def create_charge(amount: float) -> bool:
+    """HTTP endpoint that triggers invoice billing."""
+    inv = Invoice()
+    return charge_invoice(inv, amount)
+"#,
+        )?;
+        fs::write(
+            root.join("internal/store/repo.go"),
+            r#"package store
+
+type Record struct {
+    ID string
+}
+
+// SaveRecord persists a record into the database.
+func SaveRecord(rec Record) error {
+    if rec.ID == "" {
+        return nil
+    }
+    return nil
+}
+"#,
+        )?;
+        fs::write(
+            root.join("cmd/worker/main.go"),
+            r#"package main
+
+import "example.com/app/internal/store"
+
+// RunJob fetches work and delegates persistence to SaveRecord.
+func RunJob(id string) error {
+    return store.SaveRecord(store.Record{ID: id})
+}
+"#,
+        )?;
+
+        let mut index = CodeIndex::open_in_memory()?;
+        let project = index.register_project(root)?;
+        let stats = index.index_project(project.id)?;
+        assert_eq!(stats.files_scanned, 4);
+
+        let bp = index.project_blueprint(project.id)?;
+        assert!(bp.languages.contains(&"Python".to_owned()));
+        assert!(bp.languages.contains(&"Go".to_owned()));
+        assert!(bp.modules.len() >= 3);
+
+        // Python route + method details (docstring, params, referenced type, steps).
+        let py_hits = index.search_code(project.id, "charge_invoice", 5)?;
+        let py_reader = index.symbol_reader_data(project.id, py_hits[0].symbol_id)?;
+        assert!(
+            py_reader
+                .details
+                .doc_comment
+                .as_deref()
+                .unwrap_or("")
+                .contains("persists the charge")
+        );
+        assert_eq!(py_reader.details.params.len(), 2);
+        assert_eq!(py_reader.details.return_type.as_deref(), Some("bool"));
+        assert!(
+            py_reader
+                .details
+                .referenced_types
+                .iter()
+                .any(|t| t.name == "Invoice")
+        );
+        assert!(py_reader.details.guard_count >= 1);
+        assert!(py_reader.callers.iter().any(|c| c.name == "create_charge"));
+
+        // Go doc comment + cross-package call resolution.
+        let go_hits = index.search_code(project.id, "SaveRecord", 5)?;
+        let go_reader = index.symbol_reader_data(project.id, go_hits[0].symbol_id)?;
+        assert!(
+            go_reader
+                .details
+                .doc_comment
+                .as_deref()
+                .unwrap_or("")
+                .contains("persists a record")
+        );
+        assert!(go_reader.callers.iter().any(|c| c.name == "RunJob"));
+        assert!(
+            go_reader
+                .details
+                .referenced_types
+                .iter()
+                .any(|t| t.name == "Record")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn resolves_rust_workspace_crates_and_persists_multi_anchor_code_notes() -> Result<(), AppError>
+    {
+        let temp = TemporaryDirectory::create()?;
+        let root = &temp.0;
+        fs::create_dir_all(root.join("crates/core/src"))?;
+        fs::create_dir_all(root.join("crates/app/src"))?;
+
+        fs::write(
+            root.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/core\", \"crates/app\"]\n",
+        )?;
+        fs::write(
+            root.join("crates/core/Cargo.toml"),
+            "[package]\nname = \"my-core\"\ndescription = \"Shared protocol types\"\n",
+        )?;
+        fs::write(
+            root.join("crates/core/src/lib.rs"),
+            "pub struct Packet { pub id: u32 }\npub fn encode(p: Packet) -> u32 { p.id }\n",
+        )?;
+        fs::write(
+            root.join("crates/app/Cargo.toml"),
+            "[package]\nname = \"my-app\"\ndescription = \"Main client binary\"\n[dependencies]\nmy-core = { path = \"../core\" }\n",
+        )?;
+        fs::write(
+            root.join("crates/app/src/main.rs"),
+            "use my_core::{Packet, encode};\npub fn run() -> u32 { encode(Packet { id: 7 }) }\n",
+        )?;
+
+        let mut index = CodeIndex::open_in_memory()?;
+        let project = index.register_project(root)?;
+        let _ = index.index_project(project.id)?;
+
+        let bp = index.project_blueprint(project.id)?;
+        assert!(bp.is_workspace);
+        assert_eq!(bp.modules.len(), 2);
+        let app_mod = bp.modules.iter().find(|m| m.label == "my-app").unwrap();
+        let core_mod = bp.modules.iter().find(|m| m.label == "my-core").unwrap();
+        assert_eq!(app_mod.description.as_deref(), Some("Main client binary"));
+        assert!(app_mod.outgoing.iter().any(|l| l.path == core_mod.path));
+        assert!(core_mod.tier > app_mod.tier);
+
+        // Multi-anchor code notes (module + line note) persist and resolve symbol/file IDs.
+        let run_hits = index.search_code(project.id, "run", 5)?;
+        let note = index.create_code_note(&CreateCodeNoteRequest {
+            project_id: project.id,
+            anchor_kind: "line".into(),
+            module_path: Some(app_mod.path.clone()),
+            rel_path: Some("crates/app/src/main.rs".into()),
+            symbol_id: Some(run_hits[0].symbol_id),
+            start_line: Some(2),
+            end_line: Some(2),
+            kind: "question".into(),
+            body: "Should encode return a Result?".into(),
+        })?;
+        assert_eq!(note.kind, "question");
+        assert_eq!(note.symbol_id, Some(run_hits[0].symbol_id));
+        let listed = index.list_code_notes(project.id)?;
+        assert_eq!(listed.len(), 1);
+        let updated = index.update_code_note(note.id, "insight", "Infallible by design")?;
+        assert_eq!(updated.kind, "insight");
+        index.delete_code_note(note.id)?;
+        assert!(index.list_code_notes(project.id)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore]
+    fn dump_real_repo_blueprint_for_verification() -> Result<(), AppError> {
+        let repo = std::env::var("DIFFSLINGER_DUMP_REPO").expect("set DIFFSLINGER_DUMP_REPO");
+        let out_path = std::env::var("DIFFSLINGER_DUMP_OUT").expect("set DIFFSLINGER_DUMP_OUT");
+        let start = std::time::Instant::now();
+        let mut index = CodeIndex::open_in_memory()?;
+        let project = index.register_project(Path::new(&repo))?;
+        let stats = index.index_project(project.id)?;
+        let bp = index.project_blueprint(project.id)?;
+        let first_mod = bp
+            .modules
+            .first()
+            .map(|m| m.path.clone())
+            .unwrap_or_default();
+        let xray = if !first_mod.is_empty() {
+            Some(index.module_xray(project.id, &first_mod)?)
+        } else {
+            None
+        };
+        let first_sym_id = bp
+            .modules
+            .iter()
+            .flat_map(|m| m.key_symbols.iter())
+            .next()
+            .map(|s| s.symbol_id);
+        let reader = match first_sym_id {
+            Some(sid) => Some(index.symbol_reader_data(project.id, sid)?),
+            None => None,
+        };
+        let file_syms = match &reader {
+            Some(r) => index.file_symbols(project.id, r.symbol.file_id)?,
+            None => Vec::new(),
+        };
+        let payload = serde_json::json!({
+            "elapsedMs": start.elapsed().as_millis(),
+            "project": project,
+            "stats": stats,
+            "blueprint": bp,
+            "xray": xray,
+            "reader": reader,
+            "fileSymbols": file_syms,
+        });
+        fs::write(&out_path, serde_json::to_string_pretty(&payload).unwrap())?;
+        println!(
+            "Indexed {} in {}ms: {} files, {} symbols, {} modules (workspace={})",
+            repo,
+            start.elapsed().as_millis(),
+            stats.files_scanned,
+            stats.symbols_total,
+            bp.modules.len(),
+            bp.is_workspace
+        );
         Ok(())
     }
 }

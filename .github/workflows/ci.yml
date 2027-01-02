@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: ["master", "main", "new_approach"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Exclude workspace from Windows Defender
+        shell: pwsh
+        run: |
+          try {
+            Add-MpPreference -ExclusionPath "${{ github.workspace }}", "${{ runner.temp }}"
+          } catch {
+            Write-Host "Skipping Defender exclusion: $_"
+          }
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Setup Kache Rust and C/C++ cache
+        uses: kunobi-ninja/kache-action@v1
+        with:
+          cache-dir: ${{ runner.temp }}/kache
+          cache-c-cpp: true
+          cache-key-prefix: scope-ci-win-x64
+          cache-key-salt: ${{ github.sha }}
+          save-cache: ${{ github.event_name == 'push' }}
+          max-size: "4GiB"
+          pr-comment: false
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck, test, and build frontend
+        run: |
+          pnpm check
+          pnpm test
+          pnpm build
+
+      - name: Format check and run Rust tests
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo test --manifest-path src-tauri/Cargo.toml --locked

@@ -15,6 +15,28 @@
 .hotkey-row button { min-width: 120px; height: 29px; padding: 0 9px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; font: 11px var(--mono); }
 .hotkey-row button.recording { color: #d5d9ff; border-color: var(--accent); }
 .reset-button { margin-top: 24px; padding: 8px 12px; color: var(--deletion); background: transparent; border: 1px solid #68353d; border-radius: var(--radius); }
+.update-card { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); }
+.update-card-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.update-version-row { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
+.update-version-row strong { font-size: 13px; }
+.update-status-pill { padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font: 11px var(--mono); }
+.update-status-pill.available { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.update-status-pill.up-to-date { border-color: color-mix(in srgb, var(--addition) 45%, var(--border)); color: var(--addition); }
+.update-status-pill.error { border-color: color-mix(in srgb, var(--deletion) 50%, var(--border)); color: var(--deletion); }
+.update-status-copy { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.update-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.settings-btn { height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); color: var(--text); font-size: 12px; }
+.settings-btn:hover:not(:disabled) { border-color: var(--border-strong); }
+.settings-btn:disabled { opacity: 0.6; cursor: wait; }
+.settings-btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 550; }
+.settings-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.settings-btn.ghost { background: transparent; color: var(--muted); }
+.settings-btn.ghost:hover { color: var(--text); }
+.update-card-progress { height: 5px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.update-card-progress-fill { height: 100%; background: var(--accent); transition: width 120ms ease-out; }
+.update-notes { border-top: 1px solid var(--border); padding-top: 10px; }
+.update-notes summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.update-notes pre { margin: 8px 0 0; padding: 10px; border-radius: 4px; background: var(--surface-2); color: var(--text); font: 11px/1.45 var(--mono); white-space: pre-wrap; max-height: 180px; overflow: auto; }
 @media (max-width: 760px) {
   .setting-section { grid-template-columns: 1fr; gap: 15px; }
 }

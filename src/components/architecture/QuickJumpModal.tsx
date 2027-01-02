@@ -1,10 +1,10 @@
 import type { Component } from "solid-js";
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import * as api from "../../features/explore/exploreApi";
 import {
   architectureStore,
-  openSymbolAsFlow,
-  openSystemFlow,
+  zoomToModule,
+  zoomToSymbol,
 } from "../../features/explore/architectureStore";
 import type { SearchHit } from "../../features/explore/exploreTypes";
 
@@ -34,16 +34,23 @@ export const QuickJumpModal: Component = () => {
           setActiveIndex(0);
         })
         .catch(() => setHits([]));
-    }, 90);
+    }, 80);
     onCleanup(() => window.clearTimeout(timer));
   });
 
-  const matchingFlows = () => {
+  const matchingModules = createMemo(() => {
     const q = query().trim().toLowerCase();
-    const all = architectureStore.flows();
-    if (!q) return all.slice(0, 6);
-    return all.filter((f) => `${f.title} ${f.summary}`.toLowerCase().includes(q)).slice(0, 4);
-  };
+    const mods = architectureStore.blueprint()?.modules ?? [];
+    if (!q) return mods.slice(0, 6);
+    return mods
+      .filter(
+        (m) =>
+          m.label.toLowerCase().includes(q) ||
+          m.path.toLowerCase().includes(q) ||
+          m.layer.toLowerCase().includes(q),
+      )
+      .slice(0, 5);
+  });
 
   function close() {
     architectureStore.setQuickJumpOpen(false);
@@ -51,7 +58,7 @@ export const QuickJumpModal: Component = () => {
 
   async function pickHit(hit: SearchHit) {
     close();
-    await openSymbolAsFlow(hit.symbolId);
+    await zoomToSymbol(hit.symbolId);
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -69,45 +76,34 @@ export const QuickJumpModal: Component = () => {
       if (selected) {
         event.preventDefault();
         void pickHit(selected);
+      } else if (matchingModules()[0]) {
+        event.preventDefault();
+        const mod = matchingModules()[0];
+        close();
+        void zoomToModule(mod.path);
       }
     }
   }
 
   return (
     <div class="jump-backdrop" onClick={close}>
-      <div class="jump-modal" role="dialog" aria-label="Jump to symbol or flow" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div
+        class="jump-modal"
+        role="dialog"
+        aria-label="Jump to module or symbol"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={onKeyDown}
+      >
         <input
           ref={inputRef}
           type="search"
           class="jump-input"
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
-          placeholder="Jump to any function, command, component, or flow…"
+          placeholder="Jump to any module, function, type, or command…"
         />
 
         <div class="jump-results">
-          <Show when={matchingFlows().length > 0}>
-            <div class="jump-group-label">System flows</div>
-            <For each={matchingFlows()}>
-              {(flow) => (
-                <button
-                  type="button"
-                  class="jump-row"
-                  onClick={() => {
-                    close();
-                    void openSystemFlow(flow);
-                  }}
-                >
-                  <span class="jump-main">
-                    <span class="flow-badge ipc">FLOW</span>
-                    <strong>{flow.title}</strong>
-                  </span>
-                  <small>{flow.steps.length} steps</small>
-                </button>
-              )}
-            </For>
-          </Show>
-
           <Show when={hits().length > 0}>
             <div class="jump-group-label">Symbols</div>
             <For each={hits()}>
@@ -119,17 +115,49 @@ export const QuickJumpModal: Component = () => {
                   onClick={() => void pickHit(hit)}
                 >
                   <span class="jump-main">
-                    <span class={`mini-kind kind-${hit.kind}`}>{hit.kind}</span>
+                    <span class="jump-kind">{hit.kind}</span>
                     <strong>{hit.qualifiedName}</strong>
                   </span>
-                  <small>{hit.relPath}:{hit.startLine}</small>
+                  <small>
+                    {hit.relPath}:{hit.startLine}
+                  </small>
                 </button>
               )}
             </For>
           </Show>
 
-          <Show when={query().trim().length > 0 && hits().length === 0 && matchingFlows().length === 0}>
-            <div class="arch-muted">No matching symbols or flows.</div>
+          <Show when={matchingModules().length > 0}>
+            <div class="jump-group-label">Modules</div>
+            <For each={matchingModules()}>
+              {(mod) => (
+                <button
+                  type="button"
+                  class="jump-row"
+                  onClick={() => {
+                    close();
+                    void zoomToModule(mod.path);
+                  }}
+                >
+                  <span class="jump-main">
+                    <span class="jump-kind">{mod.layer}</span>
+                    <strong>{mod.label}</strong>
+                  </span>
+                  <small>
+                    {mod.fileCount} files · {mod.symbolCount} symbols
+                  </small>
+                </button>
+              )}
+            </For>
+          </Show>
+
+          <Show
+            when={
+              query().trim().length > 0 &&
+              hits().length === 0 &&
+              matchingModules().length === 0
+            }
+          >
+            <div class="arch-muted">No matching modules or symbols.</div>
           </Show>
         </div>
       </div>

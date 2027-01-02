@@ -16,9 +16,9 @@ pub fn parse(language: Language, source: &str) -> Result<ParsedFile, AppError> {
         Language::TypeScript | Language::JavaScript => {
             tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
         }
-        Language::Rust => {
+        Language::Rust | Language::Python | Language::Go => {
             return Err(AppError::Index(
-                "rust source routed to typescript parser".into(),
+                "non-JS/TS source routed to typescript parser".into(),
             ));
         }
     };

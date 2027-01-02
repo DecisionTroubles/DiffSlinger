@@ -134,6 +134,34 @@ CREATE TABLE pattern_participants (
     excerpt TEXT NOT NULL
 );
 
+CREATE TABLE reading_marks (
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    qualified_name TEXT NOT NULL,
+    symbol_kind TEXT NOT NULL,
+    understood INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (project_id, qualified_name, symbol_kind)
+);
+
+CREATE TABLE code_notes (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    anchor_kind TEXT NOT NULL,
+    module_path TEXT,
+    rel_path TEXT,
+    symbol_qualified_name TEXT,
+    symbol_kind TEXT,
+    start_line INTEGER,
+    end_line INTEGER,
+    kind TEXT NOT NULL DEFAULT 'insight',
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX code_notes_project ON code_notes(project_id, updated_at DESC);
+
 CREATE INDEX files_project ON files(project_id);
 CREATE INDEX symbols_file ON symbols(file_id);
 CREATE INDEX symbols_project_name ON symbols(project_id, name);

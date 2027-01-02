@@ -1,12 +1,12 @@
 [package]
-name = "diffslinger"
+name = "scope"
 version = "0.1.0"
-description = "Fast local diff review companion"
-authors = ["DiffSlinger contributors"]
+description = "Codebase comprehension, architecture exploration, and local diff review"
+authors = ["DecisionTroubles"]
 edition = "2024"
 
 [lib]
-name = "diffslinger_lib"
+name = "scope_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -22,8 +22,13 @@ tauri = { version = "2.11.5", features = [] }
 tauri-plugin-dialog = "2.7.2"
 thiserror = "2.0"
 tree-sitter = "0.27.3"
+tree-sitter-go = "0.25.0"
+tree-sitter-python = "0.25.0"
 tree-sitter-rust = "0.24.2"
 tree-sitter-typescript = "0.23.2"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4.0"
+tauri-plugin-opener = "2.7.3"
 
 # Keep local Rust artifacts bounded. Full dependency debug data and incremental
 # caches are the main source of multi-gigabyte target directories on Windows.

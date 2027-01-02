@@ -438,7 +438,7 @@ fn trace_flow_chain(
     steps
 }
 
-fn detect_symbol_sinks(
+pub(crate) fn detect_symbol_sinks(
     connection: &Connection,
     project_id: i64,
 ) -> Result<HashMap<i64, Vec<String>>, AppError> {
@@ -468,14 +468,40 @@ fn detect_symbol_sinks(
             || lower.contains("query_row")
             || lower.contains("prepare(")
             || lower.contains("sqlite")
+            || lower.contains("sqlx")
+            || lower.contains("sqlalchemy")
+            || lower.contains("psycopg")
+            || lower.contains("prisma")
+            || lower.contains("db.query")
+            || lower.contains("db.exec")
         {
-            entry.insert("SQLite".into());
-        } else if lower.contains("hidden_command") || lower.contains("\"git\"") {
-            entry.insert("Git / OS".into());
-        } else if lower.contains("fs::") || lower.contains("read_to_string") {
+            entry.insert("Database".into());
+        } else if lower.contains("fetch(")
+            || lower.contains("axios")
+            || lower.contains("reqwest")
+            || lower.contains("httpx")
+            || lower.contains("requests.")
+            || lower.contains("http.get")
+            || lower.contains("http.post")
+            || lower.contains("http.newrequest")
+        {
+            entry.insert("HTTP / API".into());
+        } else if lower.contains("hidden_command")
+            || lower.contains("\"git\"")
+            || lower.contains("subprocess")
+            || lower.contains("exec.command")
+            || lower.contains("command::new")
+        {
+            entry.insert("OS / Process".into());
+        } else if lower.contains("fs::")
+            || lower.contains("read_to_string")
+            || lower.contains("os.open")
+            || lower.contains("os.readfile")
+            || lower.contains("pathlib")
+        {
             entry.insert("Filesystem".into());
-        } else if lower.contains("localstorage") {
-            entry.insert("Storage".into());
+        } else if lower.contains("localstorage") || lower.contains("redis") {
+            entry.insert("Cache / Storage".into());
         }
     }
     Ok(map
@@ -611,12 +637,24 @@ fn to_flow_step(
     }
 }
 
-fn infer_layer(rel_path: &str, kind: &str) -> &'static str {
+pub(crate) fn infer_layer(rel_path: &str, kind: &str) -> &'static str {
     let lower = rel_path.to_ascii_lowercase();
-    if kind == "command" || lower.contains("/commands/") {
-        "IPC Command"
-    } else if lower.ends_with(".rs") {
-        if lower.contains("/services/") || lower.contains("/db") || lower.contains("/index/") {
+    if kind == "command"
+        || lower.contains("/commands/")
+        || lower.contains("/routes/")
+        || lower.contains("/handlers/")
+        || lower.contains("/api/")
+        || lower.starts_with("cmd/")
+    {
+        "API / Entry"
+    } else if lower.ends_with(".rs") || lower.ends_with(".go") || lower.ends_with(".py") {
+        if lower.contains("/services/")
+            || lower.contains("/db")
+            || lower.contains("/store")
+            || lower.contains("/repo")
+            || lower.contains("/index/")
+            || lower.contains("/models")
+        {
             "Engine / Storage"
         } else {
             "Backend Core"

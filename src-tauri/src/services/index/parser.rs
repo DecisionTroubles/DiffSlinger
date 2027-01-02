@@ -3,7 +3,7 @@ use tree_sitter::Node;
 
 use crate::error::AppError;
 use crate::services::index::types::{Language, ParsedFile};
-use crate::services::index::{lang_rust, lang_ts};
+use crate::services::index::{lang_go, lang_python, lang_rust, lang_ts};
 
 pub fn parse_source(language: Language, source: &str) -> Result<ParsedFile, AppError> {
     match language {
@@ -11,6 +11,8 @@ pub fn parse_source(language: Language, source: &str) -> Result<ParsedFile, AppE
             lang_ts::parse(language, source)
         }
         Language::Rust => lang_rust::parse(source),
+        Language::Python => lang_python::parse(source),
+        Language::Go => lang_go::parse(source),
     }
 }
 

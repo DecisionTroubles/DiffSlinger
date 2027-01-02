@@ -8,8 +8,10 @@ use crate::services::index::types::{
     ClusterEntry, CodeSpan, IndexStats, Neighborhood, ProjectSummary, SearchHit,
 };
 use crate::services::index::types_view::{
-    BoardPayload, BoardSummary, FileSymbolItem, Landscape, LoadedBoard, PatternCard, PatternDetail,
-    PatternEditRequest, SymbolBreakdown, SystemFlow, TraceResult,
+    BoardPayload, BoardSummary, CodeNote, CreateCodeNoteRequest, FileSymbolItem, Landscape,
+    LoadedBoard, ModuleXRay, PathfinderResult, PatternCard, PatternDetail, PatternEditRequest,
+    ProjectAtlas, ProjectBlueprint, ReadingMark, SymbolBreakdown, SymbolReaderData, SystemFlow,
+    TraceResult,
 };
 
 async fn with_index<T: Send + 'static>(
@@ -239,6 +241,121 @@ pub async fn get_symbol_breakdown(
 ) -> Result<SymbolBreakdown, AppError> {
     with_index(app, move |index| {
         index.symbol_breakdown(project_id, symbol_id)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn get_symbol_reader_data(
+    app: AppHandle,
+    project_id: i64,
+    symbol_id: i64,
+) -> Result<SymbolReaderData, AppError> {
+    with_index(app, move |index| {
+        index.symbol_reader_data(project_id, symbol_id)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn set_reading_mark(
+    app: AppHandle,
+    project_id: i64,
+    symbol_id: i64,
+    understood: bool,
+    note: String,
+) -> Result<ReadingMark, AppError> {
+    with_index(app, move |index| {
+        index.set_reading_mark(project_id, symbol_id, understood, &note)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn list_reading_marks(
+    app: AppHandle,
+    project_id: i64,
+) -> Result<Vec<ReadingMark>, AppError> {
+    with_index(app, move |index| index.list_reading_marks(project_id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn get_project_atlas(
+    app: AppHandle,
+    project_id: i64,
+    prefix: String,
+) -> Result<ProjectAtlas, AppError> {
+    with_index(app, move |index| index.project_atlas(project_id, &prefix)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn get_project_blueprint(
+    app: AppHandle,
+    project_id: i64,
+) -> Result<ProjectBlueprint, AppError> {
+    with_index(app, move |index| index.project_blueprint(project_id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn get_module_xray(
+    app: AppHandle,
+    project_id: i64,
+    module_path: String,
+) -> Result<ModuleXRay, AppError> {
+    with_index(app, move |index| {
+        index.module_xray(project_id, &module_path)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn list_code_notes(app: AppHandle, project_id: i64) -> Result<Vec<CodeNote>, AppError> {
+    with_index(app, move |index| index.list_code_notes(project_id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn create_code_note(
+    app: AppHandle,
+    request: CreateCodeNoteRequest,
+) -> Result<CodeNote, AppError> {
+    with_index(app, move |index| index.create_code_note(&request)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn update_code_note(
+    app: AppHandle,
+    note_id: i64,
+    kind: String,
+    body: String,
+) -> Result<CodeNote, AppError> {
+    with_index(app, move |index| {
+        index.update_code_note(note_id, &kind, &body)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn delete_code_note(app: AppHandle, note_id: i64) -> Result<(), AppError> {
+    with_index(app, move |index| index.delete_code_note(note_id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn find_reachability_paths(
+    app: AppHandle,
+    project_id: i64,
+    from_symbol_id: Option<i64>,
+    to_symbol_id: Option<i64>,
+    to_sink: Option<String>,
+    max_depth: Option<usize>,
+) -> Result<PathfinderResult, AppError> {
+    with_index(app, move |index| {
+        index.find_reachability_paths(
+            project_id,
+            from_symbol_id,
+            to_symbol_id,
+            to_sink.as_deref(),
+            max_depth.unwrap_or(6),
+        )
     })
     .await
 }

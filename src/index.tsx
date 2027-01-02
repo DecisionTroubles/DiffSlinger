@@ -5,7 +5,7 @@ import "./styles/index.css";
 const root = document.getElementById("root");
 
 if (!root) {
-  throw new Error("DiffSlinger root element is missing");
+  throw new Error("Scope root element is missing");
 }
 
 render(() => <App />, root);

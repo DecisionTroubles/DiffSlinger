@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const PARSER_VERSION: i64 = 1;
+pub const PARSER_VERSION: i64 = 2;
 pub const MAX_PARSED_FILE_BYTES: u64 = 1_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,6 +10,8 @@ pub enum Language {
     Tsx,
     JavaScript,
     Rust,
+    Python,
+    Go,
 }
 
 impl Language {
@@ -27,6 +29,10 @@ impl Language {
             Some(Self::JavaScript)
         } else if lower.ends_with(".rs") {
             Some(Self::Rust)
+        } else if lower.ends_with(".py") {
+            Some(Self::Python)
+        } else if lower.ends_with(".go") {
+            Some(Self::Go)
         } else {
             None
         }
@@ -38,6 +44,8 @@ impl Language {
             Self::Tsx => "tsx",
             Self::JavaScript => "javascript",
             Self::Rust => "rust",
+            Self::Python => "python",
+            Self::Go => "go",
         }
     }
 }
